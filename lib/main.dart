@@ -80,7 +80,7 @@ class _ShellState extends State<Shell> {
           child: SafeArea(
             child: Row(
               children: [
-                Image.asset('assets/logo.png', height: 30),
+                Image.asset('assets/Image/logo.png', height: 30),
                 const SizedBox(width: 8),
                 const Text(
                   'Volunteer Connect',
@@ -104,7 +104,7 @@ class _ShellState extends State<Shell> {
                 ],
                 IconButton(
                   onPressed: () {},
-                  icon: Image.asset('assets/bell.png', height: 22),
+                  icon: Image.asset('assets/Image/bell.png', height: 22),
                   tooltip: 'Thông báo',
                 ),
                 if (wide)
@@ -166,14 +166,14 @@ class HomePage extends StatelessWidget {
     final actions = [
       ActionCard(
         color: kMint,
-        icon: 'assets/clip.png',
+        icon: 'assets/Image/clip.png',
         title: 'Đội tình nguyện của bạn',
         desc: 'Gia nhập đội tình nguyện để kết nối cùng những người có chung sở thích.',
         onTap: () => onNavigateTab(2), // Chuyển sang Tab 'Đội của bạn' (index 2)
       ),
       ActionCard(
         color: kLime,
-        icon: 'assets/people.png',
+        icon: 'assets/Image/people.png',
         title: 'Khám phá hoạt động',
         desc: 'Khám phá hoạt động tình nguyện phù hợp với bạn.',
         onTap: () => onNavigateTab(1), // Chuyển sang Tab 'Khám phá' (index 1)
@@ -270,7 +270,7 @@ class _SearchCardState extends State<SearchCard> {
     final city = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Image.asset('assets/pin.png', height: 18),
+        Image.asset('assets/Image/pin.png', height: 18),
         const SizedBox(width: 6),
         DropdownButton<String>(
           value: _city,
