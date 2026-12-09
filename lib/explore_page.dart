@@ -24,7 +24,7 @@ class _ExplorePageState extends State<ExplorePage> {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: wide ? 32 : 16, vertical: 16),
       child: Align(
-        alignment: Alignment.topCenter,
+        alignment: Alignment.centerLeft,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1100),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -36,7 +36,9 @@ class _ExplorePageState extends State<ExplorePage> {
             const SizedBox(height: 14),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: Row(children: [
+              child: Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,                children: [
                 for (final c in kCategories)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -179,11 +181,11 @@ class ActivityMeta extends StatelessWidget {
       ]),
       const SizedBox(height: 8),
       Row(children: [
-        Image.asset('assets/pin.png', height: 14),
+        Image.asset('assets/Image/pin.png', height: 14),
         const SizedBox(width: 4),
         Text(a.city, style: const TextStyle(fontSize: 11, color: kMute)),
         const SizedBox(width: 12),
-        Image.asset('assets/time.png', height: 14),
+        Image.asset('assets/Image/time.png', height: 14),
         const SizedBox(width: 4),
         Text(a.dateText, style: const TextStyle(fontSize: 11, color: kMute)),
       ]),

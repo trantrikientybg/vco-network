@@ -40,10 +40,11 @@ class VolunteerApp extends StatelessWidget {
 
 // ---------- Shell: Web = Navigation ngang, Mobile = Tab dưới ----------
 const _tabs = [
-  ('Trang chủ', Icons.home_outlined),
-  ('Khám phá', Icons.explore_outlined),
-  ('Đội của bạn', Icons.groups_outlined),
-  ('Tài khoản', Icons.person_outline),
+  ('Trang chủ', Icons.home_outlined, 'assets/Image/home.png'),
+  ('Khám phá', Icons.explore_outlined, 'assets/Image/clip.png'),
+  ('Đội của bạn', Icons.groups_outlined, 'assets/Image/team.png'),
+  ('Đã lưu', Icons.bookmark_outline, 'assets/Image/pin.png'),
+  ('Tài khoản', Icons.person_outline, 'assets/Image/people.png'),
 ];
 
 class Shell extends StatefulWidget {
@@ -68,6 +69,7 @@ class _ShellState extends State<Shell> {
       HomePage(onNavigateTab: _onTabSelected),
       ExplorePage(onNavigateTab: _onTabSelected),
       const PlaceholderView(name: 'Đội của bạn'),
+      const PlaceholderView(name: 'Đã lưu'),
       const PlaceholderView(name: 'Tài khoản'),
     ];
 
@@ -91,9 +93,10 @@ class _ShellState extends State<Shell> {
                 const Spacer(),
                 if (wide) ...[
                   for (var i = 0; i < _tabs.length - 1; i++)
-                    TextButton(
+                    TextButton.icon(
                       onPressed: () => _onTabSelected(i),
-                      child: Text(
+                      icon: Image.asset(_tabs[i].$3, height: 22),
+                      label: Text(
                         _tabs[i].$1,
                         style: TextStyle(
                           color: kInk,
