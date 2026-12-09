@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'home_page.dart';
 import 'explore_page.dart';
+import 'team_page.dart';
 //import 'package:google_fonts/google_fonts.dart';
 
 // ---------- Theme ----------
@@ -68,7 +69,7 @@ class _ShellState extends State<Shell> {
     final pages = [
       HomePage(onNavigateTab: _onTabSelected),
       ExplorePage(onNavigateTab: _onTabSelected),
-      const PlaceholderView(name: 'Đội của bạn'),
+      TeamPage(onNavigateTab: _onTabSelected),
       const PlaceholderView(name: 'Đã lưu'),
       const PlaceholderView(name: 'Tài khoản'),
     ];
