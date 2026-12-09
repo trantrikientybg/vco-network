@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
 import 'main.dart' show kInk, kMint, kLine, kMute, kPale, kWide;
 import 'activity.dart';
-import 'explore_page.dart' show ActivityCard, CoverImage;
+import 'my_team.dart';
+import 'explore_page.dart' show CoverImage;
 
 class TeamMember {
   const TeamMember({required this.name, required this.role, required this.initials});
   final String name, role, initials;
+}
+class Plans {
+  const Plans({required this.id, required this.signedDate});
+  final String id, signedDate;
+}
+class Recommended {
+  const Recommended({required this.id, required this.vote});
+  final String id;
+  final int vote;
 }
 
 class TeamData {
@@ -20,8 +30,8 @@ class TeamData {
 
   final String name, university, description;
   final List<TeamMember> members;
-  final List<Activity> plannedActivities;
-  final List<Activity> recommendedActivities;
+  final List<Plans> plannedActivities;
+  final List<Recommended> recommendedActivities;
 }
 
 const mockTeam = TeamData(
@@ -34,8 +44,13 @@ const mockTeam = TeamData(
     TeamMember(name: 'Thảo Linh', role: 'Tình nguyện viên', initials: 'TL'),
     TeamMember(name: 'Gia Hân', role: 'Truyền thông', initials: 'GH'),
   ],
-  plannedActivities: mockActivities,
-  recommendedActivities: mockActivities,
+  plannedActivities: [
+    Plans(id: 'a1', signedDate: '10/6')
+  ],
+  recommendedActivities: [
+    Recommended(id: 'a2', vote: 10),
+    Recommended(id: 'a3', vote: 5),
+  ],
 );
 
 class TeamPage extends StatelessWidget {
@@ -90,7 +105,7 @@ class TeamPage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               SizedBox(
-                height: 90,
+                height: 98,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   itemCount: team.members.length,
@@ -114,13 +129,14 @@ class TeamPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              for (final a in team.plannedActivities.take(2))
+              for (final a in team.plannedActivities.take(5))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: ActivityCard(
-                    activity: a,
-                    saved: false,
-                    onSave: () {},
+                  child: TeamActivityCard(
+                    activity: mockActivities.firstWhere((a2) => a2.id == a.id),
+                    type: 1,
+                    vote: 0,
+                    signedDate: a.signedDate,
                   ),
                 ),
               const SizedBox(height: 12),
@@ -134,14 +150,13 @@ class TeamPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              for (final a in team.recommendedActivities.skip(2).take(2))
+              for (final a in team.recommendedActivities.take(5))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: ActivityCard(
-                    activity: a,
-                    saved: false,
-                    onSave: () {},
-                  ),
+                  child: TeamActivityCard(type: 2,
+                      activity: mockActivities.firstWhere((a2) => a2.id == a.id),
+                      vote: a.vote,
+                      signedDate: '')
                 ),
             ],
           ),
@@ -159,7 +174,7 @@ class MemberCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 130,
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: kLine),
@@ -169,7 +184,7 @@ class MemberCard extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           CircleAvatar(
-            radius: 18,
+            radius: 16,
             backgroundColor: kMint,
             child: Text(initials, style: const TextStyle(fontWeight: FontWeight.w700, color: kInk, fontSize: 12)),
           ),
