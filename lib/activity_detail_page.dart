@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
-//import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
 
-import 'main.dart' show kInk, kLine, kMute, kPale, kWide;
 import 'activity.dart';
+import 'app_state.dart';
+import 'auth_page.dart';
 import 'explore_page.dart' show ActivityMeta, CoverImage;
 import 'home_page.dart' show FooterBar;
+import 'post_editor_page.dart';
+import 'status_chip.dart';
+import 'theme.dart';
 
 // ---------- Activity Page ----------
 
@@ -16,19 +20,167 @@ class ActivityDetailPage extends StatefulWidget {
 }
 
 class _ActivityDetailPageState extends State<ActivityDetailPage> {
-  bool _saved = false, _liked = false, _recommended = false;
+  Future<void> _toggleLike(AppState state) async {
+    if (!await ensureSignedIn(context) || !mounted) return;
+    state.toggleLike(widget.id);
+  }
+
+  Future<void> _toggleVote(AppState state) async {
+    if (!await ensureSignedIn(context) || !mounted) return;
+    state.toggleVote(widget.id);
+  }
+
+  Future<void> _toggleSave(AppState state) async {
+    if (!await ensureSignedIn(context) || !mounted) return;
+    state.toggleSave(widget.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          state.isSaved(widget.id)
+              ? 'Đã lưu hoạt động.'
+              : 'Đã bỏ lưu hoạt động.',
+        ),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
+  Future<void> _report(AppState state, Activity activity) async {
+    if (!await ensureSignedIn(context) || !mounted) return;
+    if (state.hasReported(activity.id)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bạn đã báo cáo bài đăng này rồi.')),
+      );
+      return;
+    }
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const _ReportDialog(),
+    );
+    if (reason != null && mounted) {
+      state.addReport(activity.id, reason);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã gửi báo cáo. Cảm ơn bạn đã phản hồi.'),
+        ),
+      );
+    }
+  }
+
+  void _openRegistration(Activity activity) {
+    if (activity.registrationUrl.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bài đăng chưa có liên kết đăng ký.')),
+      );
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Đăng ký tham gia'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Hoạt động sử dụng biểu mẫu đăng ký của tổ chức. Mở liên kết dưới đây để tiếp tục.',
+              style: TextStyle(fontSize: 12, color: kMute, height: 1.5),
+            ),
+            const SizedBox(height: 10),
+            SelectableText(
+              activity.registrationUrl,
+              style: const TextStyle(fontSize: 13, color: kInk),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Đóng'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(
+                ClipboardData(text: activity.registrationUrl),
+              );
+              if (!mounted) return;
+              final messenger = ScaffoldMessenger.of(context);
+              if (dialogContext.mounted) {
+                Navigator.of(dialogContext).pop();
+              }
+              messenger.showSnackBar(
+                const SnackBar(content: Text('Đã sao chép liên kết đăng ký.')),
+              );
+            },
+            icon: const Icon(Icons.copy, size: 16),
+            label: const Text('Sao chép liên kết'),
+            style: FilledButton.styleFrom(backgroundColor: kInk),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _edit(Activity activity) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => PostEditorPage(initial: activity)),
+    );
+  }
+
+  Future<void> _delete(AppState state, Activity activity) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Xóa bài đăng?'),
+        content: Text('Bài "${activity.title}" sẽ bị xóa khỏi hệ thống.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB71C1C),
+            ),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      state.deleteActivity(activity.id);
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _reject(AppState state, Activity activity) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const _RejectDialog(),
+    );
+    if (reason != null && mounted) {
+      state.rejectActivity(activity.id, reason);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Đã từ chối bài đăng.')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final state = AppScope.of(context);
     final wide = MediaQuery.sizeOf(context).width >= kWide;
-    final matches = mockActivities.where((a) => a.id == widget.id);
-    if (matches.isEmpty) {
+    final activity = state.activityById(widget.id);
+    if (activity == null) {
       return const SizedBox(
         height: 300,
         child: Center(child: Text('Không tìm thấy hoạt động.')),
       );
     }
-    final a = matches.first;
+    final a = activity;
+    final canManage = state.canManage(a);
+    final isOwner = state.isLoggedIn && state.currentUser!.id == a.ownerId;
 
     return SingleChildScrollView(
       child: Column(
@@ -52,54 +204,217 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                       label: const Text('Quay lại'),
                     ),
                     const SizedBox(height: 8),
-                    ActivityMeta(activity: a, big: true),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: ActivityMeta(activity: a, big: true)),
+                        const SizedBox(width: 8),
+                        StatusChip(status: a.status),
+                      ],
+                    ),
+                    if (a.status != PostStatus.published) ...[
+                      const SizedBox(height: 12),
+                      _StatusBanner(activity: a),
+                    ],
                     const SizedBox(height: 16),
                     Text(
                       a.description,
-                      style: const TextStyle(fontSize: 14, height: 1.6, color: kInk),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.6,
+                        color: kInk,
+                      ),
                     ),
+                    if (a.skills.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final skill in a.skills)
+                            Chip(
+                              label: Text(
+                                skill,
+                                style: const TextStyle(fontSize: 10),
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(color: kLine),
+                            ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     CoverImage(
                       height: wide ? 280 : 200,
-                      saved: _saved,
-                      onSave: () => setState(() => _saved = !_saved),
+                      saved: state.isSaved(a.id),
+                      onSave: () => _toggleSave(state),
                     ),
                     const SizedBox(height: 16),
                     const Divider(color: kLine),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 20,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         ReactionButton(
                           key: const Key('like'),
                           label: 'Đã thích',
-                          active: _liked,
+                          active: state.isLiked(a.id),
+                          count: state.likeCount(a.id),
                           offIcon: 'assets/Image/like.png',
                           onIcon: 'assets/Image/like_on.png',
-                          onTap: () => setState(() => _liked = !_liked),
+                          onTap: () => _toggleLike(state),
                         ),
-                        const SizedBox(width: 20),
                         ReactionButton(
                           key: const Key('recommend'),
                           label: 'Đề xuất',
-                          active: _recommended,
+                          active: state.isVoted(a.id),
+                          count: state.voteCount(a.id),
                           offIcon: 'assets/Image/bulb.png',
                           onIcon: 'assets/Image/bulb_on.png',
-                          onTap: () => setState(() => _recommended = !_recommended),
+                          onTap: () => _toggleVote(state),
+                        ),
+                        TextButton.icon(
+                          key: const Key('report'),
+                          onPressed: () => _report(state, a),
+                          icon: const Icon(
+                            Icons.flag_outlined,
+                            size: 18,
+                            color: kMute,
+                          ),
+                          label: const Text(
+                            'Báo cáo',
+                            style: TextStyle(fontSize: 12, color: kMute),
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
+                    if (a.registrationUrl.isNotEmpty)
+                      Text(
+                        'Đăng ký tại: ${a.registrationUrl}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, color: kMute),
+                      ),
+                    const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
-                        onPressed: () {}, // TODO: mở link Google/Microsoft Form của tổ chức (url_launcher)
+                        key: const Key('register'),
+                        onPressed: a.status == PostStatus.published
+                            ? () => _openRegistration(a)
+                            : null,
                         style: FilledButton.styleFrom(
                           backgroundColor: kInk,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
-                        child: const Text('Đăng ký tham gia'),
+                        child: Text(
+                          a.status == PostStatus.published
+                              ? 'Đăng ký tham gia'
+                              : 'Hoạt động chưa mở đăng ký',
+                        ),
                       ),
                     ),
+                    if (canManage || state.isAdmin) ...[
+                      const SizedBox(height: 20),
+                      const Divider(color: kLine),
+                      const SizedBox(height: 8),
+                      Text(
+                        state.isAdmin && !isOwner
+                            ? 'Công cụ quản trị'
+                            : 'Quản lý bài đăng',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: kInk,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            key: const Key('detail-edit'),
+                            onPressed: () => _edit(a),
+                            icon: const Icon(Icons.edit_outlined, size: 16),
+                            label: const Text('Chỉnh sửa'),
+                          ),
+                          if (state.isAdmin &&
+                              a.status == PostStatus.pending) ...[
+                            FilledButton.icon(
+                              key: const Key('detail-approve'),
+                              onPressed: () {
+                                state.approveActivity(a.id);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Đã duyệt bài đăng.'),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.check, size: 16),
+                              label: const Text('Duyệt'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: kInk,
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              key: const Key('detail-reject'),
+                              onPressed: () => _reject(state, a),
+                              icon: const Icon(Icons.close, size: 16),
+                              label: const Text('Từ chối'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFB71C1C),
+                              ),
+                            ),
+                          ],
+                          if (a.status == PostStatus.rejected ||
+                              a.status == PostStatus.closed)
+                            OutlinedButton.icon(
+                              onPressed: () => state.submitForReview(a.id),
+                              icon: const Icon(Icons.send_outlined, size: 16),
+                              label: const Text('Gửi duyệt lại'),
+                            ),
+                          if (state.isAdmin && a.status == PostStatus.published)
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                state.closeActivity(a.id);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Đã đóng bài đăng.'),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.lock_outline, size: 16),
+                              label: const Text('Đóng bài'),
+                            ),
+                          if (state.isAdmin &&
+                              (a.status == PostStatus.closed ||
+                                  a.status == PostStatus.rejected))
+                            OutlinedButton.icon(
+                              onPressed: () => state.reopenActivity(a.id),
+                              icon: const Icon(Icons.public, size: 16),
+                              label: const Text('Mở lại'),
+                            ),
+                          TextButton.icon(
+                            key: const Key('detail-delete'),
+                            onPressed: () => _delete(state, a),
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              size: 16,
+                              color: Color(0xFFB71C1C),
+                            ),
+                            label: const Text(
+                              'Xóa',
+                              style: TextStyle(color: Color(0xFFB71C1C)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -112,6 +427,50 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
   }
 }
 
+class _StatusBanner extends StatelessWidget {
+  const _StatusBanner({required this.activity});
+
+  final Activity activity;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: postStatusBackground(activity.status),
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(
+        color: postStatusColor(activity.status).withValues(alpha: 0.3),
+      ),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          postStatusIcon(activity.status),
+          size: 16,
+          color: postStatusColor(activity.status),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            activity.status == PostStatus.rejected
+                ? 'Bài đăng bị từ chối: ${activity.rejectionReason ?? 'Không đạt yêu cầu kiểm duyệt.'}'
+                : activity.status == PostStatus.pending
+                ? 'Bài đăng đang chờ quản trị viên kiểm duyệt.'
+                : 'Bài đăng đã đóng và không nhận đăng ký mới.',
+            style: TextStyle(
+              fontSize: 11,
+              color: postStatusColor(activity.status),
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Nút icon + chữ, đổi icon khi bật/tắt (thumb outline <-> thumb xanh, bóng đèn trắng <-> vàng).
 class ReactionButton extends StatelessWidget {
   const ReactionButton({
@@ -121,32 +480,178 @@ class ReactionButton extends StatelessWidget {
     required this.offIcon,
     required this.onIcon,
     required this.onTap,
+    this.count = 0,
   });
   final String label, offIcon, onIcon;
   final bool active;
+  final int count;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset(active ? onIcon : offIcon, height: 24),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: active ? kInk : kMute,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                ),
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(8),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(active ? onIcon : offIcon, height: 24),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              color: active ? kInk : kMute,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: active ? kInk : kPale,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: active ? Colors.white : kInk,
               ),
-            ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ReportDialog extends StatefulWidget {
+  const _ReportDialog();
+
+  @override
+  State<_ReportDialog> createState() => _ReportDialogState();
+}
+
+class _ReportDialogState extends State<_ReportDialog> {
+  final _reason = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Báo cáo bài đăng'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Cho chúng tôi biết vấn đề bạn gặp phải. Báo cáo sẽ được quản trị viên xem xét.',
+          style: TextStyle(fontSize: 12, color: kMute, height: 1.5),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          key: const Key('report-reason'),
+          controller: _reason,
+          minLines: 2,
+          maxLines: 4,
+          decoration: InputDecoration(
+            labelText: 'Lý do báo cáo *',
+            border: const OutlineInputBorder(),
+            errorText: _error,
           ),
         ),
-      );
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Hủy'),
+      ),
+      FilledButton(
+        key: const Key('report-submit'),
+        onPressed: () {
+          final value = _reason.text.trim();
+          if (value.length < 5) {
+            setState(() => _error = 'Vui lòng mô tả ít nhất 5 ký tự.');
+            return;
+          }
+          Navigator.of(context).pop(value);
+        },
+        style: FilledButton.styleFrom(backgroundColor: kInk),
+        child: const Text('Gửi báo cáo'),
+      ),
+    ],
+  );
+}
+
+class _RejectDialog extends StatefulWidget {
+  const _RejectDialog();
+
+  @override
+  State<_RejectDialog> createState() => _RejectDialogState();
+}
+
+class _RejectDialogState extends State<_RejectDialog> {
+  final _reason = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Từ chối bài đăng'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Lý do sẽ được gửi đến tổ chức để họ sửa và gửi lại.',
+          style: TextStyle(fontSize: 12, color: kMute),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          key: const Key('reject-reason'),
+          controller: _reason,
+          minLines: 2,
+          maxLines: 4,
+          decoration: InputDecoration(
+            labelText: 'Lý do cụ thể *',
+            border: const OutlineInputBorder(),
+            errorText: _error,
+          ),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Hủy'),
+      ),
+      FilledButton(
+        key: const Key('reject-confirm'),
+        onPressed: () {
+          final value = _reason.text.trim();
+          if (value.length < 5) {
+            setState(() => _error = 'Vui lòng nhập lý do ít nhất 5 ký tự.');
+            return;
+          }
+          Navigator.of(context).pop(value);
+        },
+        style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB71C1C)),
+        child: const Text('Từ chối'),
+      ),
+    ],
+  );
 }
