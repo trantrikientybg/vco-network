@@ -4,44 +4,8 @@ import 'admin_page.dart';
 import 'app_state.dart';
 import 'explore_page.dart' show CoverImage;
 import 'my_team.dart';
+import 'team.dart'; // Import TeamData
 import 'theme.dart';
-
-class Plans {
-  const Plans({required this.id, required this.signedDate});
-  final String id, signedDate;
-}
-
-class Recommended {
-  const Recommended({required this.id, required this.vote});
-  final String id;
-  final int vote;
-}
-
-class TeamData {
-  const TeamData({
-    required this.name,
-    required this.university,
-    required this.description,
-    required this.plannedActivities,
-    required this.recommendedActivities,
-  });
-
-  final String name, university, description;
-  final List<Plans> plannedActivities;
-  final List<Recommended> recommendedActivities;
-}
-
-const mockTeam = TeamData(
-  name: 'VITS - ĐHBKHN',
-  university: 'Đại học Bách khoa Hà Nội',
-  description:
-      'Đội tình nguyện của trường SOICTs - Kết nối sức trẻ, lan tỏa yêu thương.',
-  plannedActivities: [Plans(id: 'a1', signedDate: '10/6')],
-  recommendedActivities: [
-    Recommended(id: 'a2', vote: 10),
-    Recommended(id: 'a3', vote: 5),
-  ],
-);
 
 class TeamPage extends StatelessWidget {
   const TeamPage({super.key, this.onNavigateTab});
@@ -50,7 +14,7 @@ class TeamPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= kWide;
-    final team = mockTeam;
+    final team = mockTeam[0];
     final state = AppScope.of(context);
     final members = state.teamMembers;
     final planned = [
