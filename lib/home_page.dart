@@ -1,20 +1,45 @@
 import 'package:flutter/material.dart';
-import 'main.dart';
+
+import 'admin_page.dart';
+import 'app_state.dart';
+import 'auth_page.dart';
+import 'post_editor_page.dart';
+import 'theme.dart';
+
 // ---------- Home Page ----------
 class HomePage extends StatelessWidget {
   const HomePage({super.key, required this.onNavigateTab});
   final ValueChanged<int> onNavigateTab;
 
+  Future<void> _openPostEditor(BuildContext context) async {
+    if (!await ensurePermission(context, canPost: true) || !context.mounted) {
+      return;
+    }
+    await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const PostEditorPage()));
+  }
+
+  void _openAdmin(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const AdminPage()));
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= kWide;
+    final state = AppScope.of(context);
+    final user = state.currentUser;
     final actions = [
       ActionCard(
         color: kMint,
         icon: 'assets/Image/people.png',
         title: 'Đội tình nguyện của bạn',
-        desc: 'Gia nhập đội tình nguyện để kết nối cùng những người có chung sở thích.',
-        onTap: () => onNavigateTab(2), // Chuyển sang Tab 'Đội của bạn' (index 2)
+        desc:
+            'Gia nhập đội tình nguyện để kết nối cùng những người có chung sở thích.',
+        onTap: () =>
+            onNavigateTab(2), // Chuyển sang Tab 'Đội của bạn' (index 2)
       ),
       ActionCard(
         color: kLime,
@@ -23,6 +48,15 @@ class HomePage extends StatelessWidget {
         desc: 'Khám phá hoạt động tình nguyện phù hợp với bạn.',
         onTap: () => onNavigateTab(1), // Chuyển sang Tab 'Khám phá' (index 1)
       ),
+      if (state.isAdmin)
+        ActionCard(
+          color: kPale,
+          icon: 'assets/Image/team.png',
+          title: 'Quản trị hệ thống',
+          desc:
+              '${state.pendingCount} bài chờ duyệt · ${state.openReportCount} báo cáo mở.',
+          onTap: () => _openAdmin(context),
+        ),
     ];
 
     return SingleChildScrollView(
@@ -41,26 +75,45 @@ class HomePage extends StatelessWidget {
                 child: Column(
                   children: [
                     if (wide) ...[
-                      const Text(
-                        'Tìm đúng cơ hội – Kết nối đúng người',
+                      Text(
+                        user == null
+                            ? 'Tìm đúng cơ hội – Kết nối đúng người'
+                            : 'Chào ${user.name}, cùng lan tỏa điều tốt đẹp',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 40, fontWeight: FontWeight.w700, color: kInk, height: 1.2),
+                        style: const TextStyle(
+                          fontSize: 40,
+                          fontWeight: FontWeight.w700,
+                          color: kInk,
+                          height: 1.2,
+                        ),
                       ),
                       const SizedBox(height: 8),
                     ],
-                    const Text('Lan tỏa giá trị cộng đồng.', style: TextStyle(fontSize: 15, color: kMute)),
+                    Text(
+                      'Lan tỏa giá trị cộng đồng.',
+                      style: const TextStyle(fontSize: 15, color: kMute),
+                    ),
                     const SizedBox(height: 24),
                     SearchCard(onSearch: () => onNavigateTab(1)),
                     const SizedBox(height: 24),
-                    wide
-                        ? Row(
-                      children: [
-                        Expanded(child: actions[0]),
-                        const SizedBox(width: 20),
-                        Expanded(child: actions[1]),
-                      ],
-                    )
-                        : Column(children: [actions[0], const SizedBox(height: 14), actions[1]]),
+                    if (wide)
+                      Row(
+                        children: [
+                          for (var i = 0; i < actions.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 20),
+                            Expanded(child: actions[i]),
+                          ],
+                        ],
+                      )
+                    else
+                      Column(
+                        children: [
+                          for (var i = 0; i < actions.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 14),
+                            actions[i],
+                          ],
+                        ],
+                      ),
                   ],
                 ),
               ),
@@ -70,7 +123,7 @@ class HomePage extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1000),
-              child: const PostCta(),
+              child: PostCta(onPressed: () => _openPostEditor(context)),
             ),
           ),
           const FooterBar(),
@@ -144,7 +197,10 @@ class _SearchCardState extends State<SearchCard> {
         side: const BorderSide(color: kInk, width: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
-      child: const Text('Tìm hoạt động', style: TextStyle(fontWeight: FontWeight.w600)),
+      child: const Text(
+        'Tìm hoạt động',
+        style: TextStyle(fontWeight: FontWeight.w600),
+      ),
     );
 
     return Container(
@@ -156,25 +212,25 @@ class _SearchCardState extends State<SearchCard> {
       ),
       child: wide
           ? Row(
-        children: [
-          Expanded(child: field),
-          const VerticalDivider(),
-          city,
-          const SizedBox(width: 12),
-          button,
-        ],
-      )
+              children: [
+                Expanded(child: field),
+                const VerticalDivider(),
+                city,
+                const SizedBox(width: 12),
+                button,
+              ],
+            )
           : Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          field,
-          const Divider(height: 1),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [city, button],
-          ),
-        ],
-      ),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                field,
+                const Divider(height: 1),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [city, button],
+                ),
+              ],
+            ),
     );
   }
 }
@@ -223,12 +279,20 @@ class ActionCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: kInk),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: kInk,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   desc,
-                  style: const TextStyle(fontSize: 11, color: kInk, height: 1.3),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: kInk,
+                    height: 1.3,
+                  ),
                 ),
               ],
             ),
@@ -240,19 +304,28 @@ class ActionCard extends StatelessWidget {
 }
 
 class PostCta extends StatelessWidget {
-  const PostCta({super.key});
+  const PostCta({super.key, this.onPressed});
+
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(color: kPale, borderRadius: BorderRadius.circular(16)),
+    decoration: BoxDecoration(
+      color: kPale,
+      borderRadius: BorderRadius.circular(16),
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
           'Bạn có một hoạt động ý nghĩa?',
-          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: kInk),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            color: kInk,
+          ),
         ),
         const SizedBox(height: 6),
         const Text(
@@ -261,7 +334,8 @@ class PostCta extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         OutlinedButton(
-          onPressed: () {},
+          key: const Key('home-post'),
+          onPressed: onPressed,
           style: OutlinedButton.styleFrom(
             foregroundColor: kInk,
             backgroundColor: Colors.white,
@@ -284,7 +358,11 @@ class FooterBar extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
     child: const Text(
       'Liên hệ - Volunteer Connect',
-      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+      style: TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w700,
+        fontSize: 15,
+      ),
     ),
   );
 }
