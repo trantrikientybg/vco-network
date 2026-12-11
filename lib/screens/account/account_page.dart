@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/core/utils/content_filter.dart';
 import 'package:vco_network/models/activity.dart';
 import 'package:vco_network/models/organization.dart';
 import 'package:vco_network/screens/activity/activity_detail_page.dart';
@@ -856,6 +857,7 @@ class _ProfileDialog extends StatefulWidget {
 }
 
 class _ProfileDialogState extends State<_ProfileDialog> {
+  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
   late final TextEditingController _organization;
   late final TextEditingController _university;
@@ -888,46 +890,93 @@ class _ProfileDialogState extends State<_ProfileDialog> {
     return AlertDialog(
       title: const Text('Sửa hồ sơ'),
       content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const Key('profile-name'),
-              controller: _name,
-              decoration: const InputDecoration(labelText: 'Họ và tên'),
-            ),
-            if (role == UserRole.organization) ...[
-              const SizedBox(height: 8),
-              TextField(
-                key: const Key('profile-organization'),
-                controller: _organization,
-                decoration: const InputDecoration(labelText: 'Tên tổ chức'),
-              ),
-            ],
-            if (role == UserRole.volunteer) ...[
-              const SizedBox(height: 8),
-              TextField(
-                key: const Key('profile-university'),
-                controller: _university,
-                decoration: const InputDecoration(labelText: 'Trường / đơn vị'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                key: const Key('profile-skills'),
-                controller: _skills,
+        child: Form(
+          key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const Key('profile-name'),
+                controller: _name,
                 decoration: const InputDecoration(
-                  labelText: 'Kỹ năng (phân tách bằng dấu phẩy)',
+                  labelText: 'Họ và tên',
+                  errorMaxLines: 2,
+                  errorStyle: TextStyle(
+                    color: Color(0xFFB71C1C),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
+                validator: (v) =>
+                    ContentFilter.validate(v, fieldLabel: 'Họ và tên'),
+              ),
+              if (role == UserRole.organization) ...[
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: const Key('profile-organization'),
+                  controller: _organization,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên tổ chức',
+                    errorMaxLines: 2,
+                    errorStyle: TextStyle(
+                      color: Color(0xFFB71C1C),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  validator: (v) =>
+                      ContentFilter.validate(v, fieldLabel: 'Tên tổ chức'),
+                ),
+              ],
+              if (role == UserRole.volunteer) ...[
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: const Key('profile-university'),
+                  controller: _university,
+                  decoration: const InputDecoration(
+                    labelText: 'Trường / đơn vị',
+                    errorMaxLines: 2,
+                    errorStyle: TextStyle(
+                      color: Color(0xFFB71C1C),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  validator: (v) =>
+                      ContentFilter.validate(v, fieldLabel: 'Trường / đơn vị'),
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: const Key('profile-skills'),
+                  controller: _skills,
+                  decoration: const InputDecoration(
+                    labelText: 'Kỹ năng (phân tách bằng dấu phẩy)',
+                    errorMaxLines: 2,
+                    errorStyle: TextStyle(
+                      color: Color(0xFFB71C1C),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  validator: (v) =>
+                      ContentFilter.validate(v, fieldLabel: 'Kỹ năng'),
+                ),
+              ],
+              const SizedBox(height: 8),
+              TextFormField(
+                key: const Key('profile-bio'),
+                controller: _bio,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Giới thiệu ngắn',
+                  errorMaxLines: 2,
+                  errorStyle: TextStyle(
+                    color: Color(0xFFB71C1C),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                validator: (v) =>
+                    ContentFilter.validate(v, fieldLabel: 'Giới thiệu ngắn'),
               ),
             ],
-            const SizedBox(height: 8),
-            TextField(
-              key: const Key('profile-bio'),
-              controller: _bio,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Giới thiệu ngắn'),
-            ),
-          ],
+          ),
         ),
       ),
       actions: [
@@ -938,6 +987,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
         FilledButton(
           key: const Key('profile-save'),
           onPressed: () async {
+            if (!(_formKey.currentState?.validate() ?? false)) return;
             final error = await widget.state.updateProfileAsync(
               name: _name.text.trim().isEmpty
                   ? widget.user.name

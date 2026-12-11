@@ -55,6 +55,7 @@ class OpportunityService {
     required String category,
     required String registrationUrl,
     required int slots,
+    int registeredCount = 0,
     required List<String> skills,
     String? imageUrl,
     PostStatus status = PostStatus.pending,
@@ -75,6 +76,7 @@ class OpportunityService {
           ? cleanImage
           : null,
       'slots': slots,
+      'registered_count': registeredCount,
       'skills': skills,
       'status': status.dbValue,
     };
@@ -101,6 +103,7 @@ class OpportunityService {
     required String category,
     required String registrationUrl,
     required int slots,
+    int? registeredCount,
     required List<String> skills,
     String? imageUrl,
     PostStatus? status,
@@ -122,6 +125,7 @@ class OpportunityService {
           ? cleanImage
           : null,
       'slots': slots,
+      'registered_count': ?registeredCount,
       'skills': skills,
       if (status != null) 'status': status.dbValue,
       if (clearRejectionReason) 'rejection_reason': null,
@@ -187,6 +191,45 @@ class OpportunityService {
         .from('reports')
         .update({'status': status})
         .eq('id', reportId);
+  }
+
+  /// Lấy toàn bộ lượt thích từ `public.opportunity_likes` để dựng map `opportunityId -> Set<userId>`.
+  Future<Map<String, Set<String>>> getAllLikes() async {
+    final rows = await _client
+        .from('opportunity_likes')
+        .select('opportunity_id, user_id');
+    final map = <String, Set<String>>{};
+    for (final raw in rows as List<dynamic>) {
+      final row = raw as Map;
+      final oppId = row['opportunity_id']?.toString() ?? '';
+      final uid = row['user_id']?.toString() ?? '';
+      if (oppId.isNotEmpty && uid.isNotEmpty) {
+        map.putIfAbsent(oppId, () => <String>{}).add(uid);
+      }
+    }
+    return map;
+  }
+
+  /// Bật / tắt lượt thích thật trên `public.opportunity_likes`.
+  Future<bool> toggleLike({
+    required String opportunityId,
+    required String userId,
+    required bool currentlyLiked,
+  }) async {
+    if (currentlyLiked) {
+      await _client
+          .from('opportunity_likes')
+          .delete()
+          .eq('opportunity_id', opportunityId)
+          .eq('user_id', userId);
+      return false;
+    } else {
+      await _client.from('opportunity_likes').insert({
+        'opportunity_id': opportunityId,
+        'user_id': userId,
+      });
+      return true;
+    }
   }
 
   /// Lấy danh sách `opportunity_id` đã lưu của user hiện tại.

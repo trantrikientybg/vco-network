@@ -56,6 +56,7 @@ class Activity {
     String? city,
     required this.dateText,
     required this.slots,
+    this.registeredCount = 0,
     required this.description,
     this.organizationId = '',
     this.organization,
@@ -68,6 +69,7 @@ class Activity {
     this.registrationUrl = '',
     this.skills = const [],
     this.createdAt = '10/06/2026',
+    this.createdAtDate,
     this.rejectionReason,
   }) : _org = org ?? organization?.name ?? '',
        _verified = verified ?? organization?.isVerified ?? true,
@@ -88,22 +90,29 @@ class Activity {
   final String description;
   final String? imageUrl;
   final int slots;
+  final int registeredCount;
   final bool _verified;
   final String ownerId;
   final PostStatus status;
   final String registrationUrl;
   final List<String> skills;
   final String createdAt;
+  final DateTime? createdAtDate;
   final String? rejectionReason;
 
   /// Getter tương thích ngược với các màn hình cũ.
-  String get org => organization?.name.isNotEmpty == true ? organization!.name : _org;
+  String get org =>
+      organization?.name.isNotEmpty == true ? organization!.name : _org;
 
   /// Getter tương thích ngược: ưu tiên trạng thái xác minh của `Organization`.
-  bool get verified => organization != null ? organization!.isVerified : _verified;
+  bool get verified =>
+      organization != null ? organization!.isVerified : _verified;
 
   /// Getter tương thích ngược cho địa điểm.
   String get city => location;
+
+  /// Chuỗi hiển thị gọn số lượng người tham gia dạng `registeredCount/slots`.
+  String get slotsSummary => '$registeredCount/$slots';
 
   /// Trạng thái hiển thị hiệu lực: nếu bài đang `published` nhưng đã quá `endTime`
   /// thì xem như `expired`.
@@ -154,7 +163,8 @@ class Activity {
 
     return Activity(
       id: (json['id'] ?? '').toString(),
-      organizationId: (json['organization_id'] ?? parsedOrg?.id ?? '').toString(),
+      organizationId: (json['organization_id'] ?? parsedOrg?.id ?? '')
+          .toString(),
       organization: parsedOrg,
       title: (json['title'] ?? '').toString(),
       category: (json['category'] ?? '').toString(),
@@ -164,6 +174,7 @@ class Activity {
       endTime: end,
       dateText: formattedDateText,
       slots: (json['slots'] as num?)?.toInt() ?? 0,
+      registeredCount: (json['registered_count'] as num?)?.toInt() ?? 0,
       description: (json['description'] ?? '').toString(),
       imageUrl: (rawImageUrl != null && rawImageUrl.isNotEmpty)
           ? rawImageUrl
@@ -176,6 +187,7 @@ class Activity {
       createdAt: createdDate != null
           ? _formatShortDate(createdDate)
           : (rawCreatedAt ?? ''),
+      createdAtDate: createdDate,
       rejectionReason: json['rejection_reason']?.toString(),
     );
   }
@@ -196,6 +208,7 @@ class Activity {
     DateTime? endTime,
     String? dateText,
     int? slots,
+    int? registeredCount,
     String? description,
     String? imageUrl,
     bool? verified,
@@ -204,6 +217,7 @@ class Activity {
     String? registrationUrl,
     List<String>? skills,
     String? createdAt,
+    DateTime? createdAtDate,
     String? rejectionReason,
     bool clearRejectionReason = false,
   }) {
@@ -226,6 +240,7 @@ class Activity {
       endTime: endTime ?? this.endTime,
       dateText: dateText ?? this.dateText,
       slots: slots ?? this.slots,
+      registeredCount: registeredCount ?? this.registeredCount,
       description: description ?? this.description,
       imageUrl: imageUrl ?? this.imageUrl,
       verified: verified ?? _verified,
@@ -234,6 +249,7 @@ class Activity {
       registrationUrl: registrationUrl ?? this.registrationUrl,
       skills: skills ?? this.skills,
       createdAt: createdAt ?? this.createdAt,
+      createdAtDate: createdAtDate ?? this.createdAtDate,
       rejectionReason: clearRejectionReason
           ? null
           : (rejectionReason ?? this.rejectionReason),
@@ -295,12 +311,14 @@ final mockActivities = <Activity>[
     endTime: DateTime(2027, 6, 20, 11, 30),
     dateText: 'Chủ nhật, 21/06',
     slots: 40,
+    registeredCount: 18,
     description:
         'Chủ nhật này, cùng Sài Gòn Xanh nhặt rác ven sông và trả lại lối đi sạch hơn cho mọi người.\n\n'
         'Rủ một người bạn đi cùng nhé! Một buổi sáng góp sức là cách đơn giản để bắt đầu chăm sóc dòng sông của thành phố.',
     ownerId: 'u-org',
     registrationUrl: 'https://forms.gle/saigonxanh',
     skills: ['Làm việc nhóm'],
+    createdAtDate: DateTime(2026, 6, 10, 10, 0),
   ),
   Activity(
     id: 'a2',
@@ -314,11 +332,13 @@ final mockActivities = <Activity>[
     endTime: DateTime(2027, 6, 19, 17, 0),
     dateText: 'Thứ bảy, 20/06',
     slots: 8,
+    registeredCount: 5,
     description:
         'Đồng hành cùng các em nhỏ trong buổi học tiếng Anh cuối tuần.',
     ownerId: 'u-org2',
     registrationUrl: 'https://forms.gle/hustenglish',
     skills: ['Ngoại ngữ', 'Giảng dạy'],
+    createdAtDate: DateTime(2026, 6, 10, 9, 0),
   ),
   Activity(
     id: 'a3',
@@ -332,10 +352,12 @@ final mockActivities = <Activity>[
     endTime: DateTime(2027, 6, 27, 16, 0),
     dateText: 'Chủ nhật, 28/06',
     slots: 20,
+    registeredCount: 12,
     description: 'Cùng gói bánh và trao quà cho người neo đơn trong khu phố.',
     ownerId: 'u-org3',
     registrationUrl: 'https://forms.gle/banhchung',
     skills: ['Nấu ăn', 'Tổ chức sự kiện'],
+    createdAtDate: DateTime(2026, 6, 10, 8, 0),
   ),
   Activity(
     id: 'a4',
@@ -349,6 +371,7 @@ final mockActivities = <Activity>[
     endTime: DateTime(2027, 7, 4, 11, 30),
     dateText: 'Chủ nhật, 05/07',
     slots: 60,
+    registeredCount: 0,
     description:
         'Hoạt động trồng cây và dọn vệ sinh ven đê. Cần tình nguyện viên có sức khỏe tốt.',
     ownerId: 'u-org',
@@ -356,6 +379,7 @@ final mockActivities = <Activity>[
     registrationUrl: 'https://forms.gle/trongcay',
     skills: ['Sức bền'],
     createdAt: '09/06/2026',
+    createdAtDate: DateTime(2026, 6, 9, 8, 0),
   ),
   Activity(
     id: 'a5',
@@ -369,12 +393,14 @@ final mockActivities = <Activity>[
     endTime: DateTime(2027, 7, 10, 11, 30),
     dateText: 'Thứ bảy, 11/07',
     slots: 6,
+    registeredCount: 0,
     description: 'Hướng dẫn các em nhỏ vẽ tranh và trang trí lớp học.',
     ownerId: 'u-org2',
     status: PostStatus.rejected,
     rejectionReason:
         'Thiếu thông tin liên hệ và liên kết đăng ký không hợp lệ.',
     createdAt: '08/06/2026',
+    createdAtDate: DateTime(2026, 6, 8, 8, 0),
   ),
 ];
 

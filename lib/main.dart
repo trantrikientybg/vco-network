@@ -163,7 +163,7 @@ class _ShellState extends State<Shell> {
         initialLocation: _exploreLocation,
         filterVersion: _exploreFilterVersion,
       ),
-      const TeamPage(),
+      TeamPage(onNavigateTab: _onTabSelected),
       SavedPage(onNavigateTab: _onTabSelected),
       AccountPage(onNavigateTab: _onTabSelected),
     ];

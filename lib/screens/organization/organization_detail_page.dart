@@ -94,12 +94,22 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
 
   Future<void> _toggleLike(Activity activity) async {
     if (!await ensureSignedIn(context) || !mounted) return;
-    AppScope.of(context).toggleLike(activity.id);
+    final error = await AppScope.of(context).toggleLikeAsync(activity.id);
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   Future<void> _toggleVote(Activity activity) async {
     if (!await ensureSignedIn(context) || !mounted) return;
-    AppScope.of(context).toggleVote(activity.id);
+    final error = await AppScope.of(context).toggleTeamVoteAsync(activity.id);
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   @override
@@ -276,7 +286,6 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
                                   liked: state.isLiked(a.id),
                                   voted: state.isVoted(a.id),
                                   likeCount: state.likeCount(a.id),
-                                  voteCount: state.voteCount(a.id),
                                   onSave: () => _toggleSave(a),
                                   onLike: () => _toggleLike(a),
                                   onVote: () => _toggleVote(a),

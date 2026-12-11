@@ -13,12 +13,31 @@ class SavedPage extends StatelessWidget {
 
   Future<void> _toggleLike(BuildContext context, Activity activity) async {
     if (!await ensureSignedIn(context) || !context.mounted) return;
-    AppScope.of(context).toggleLike(activity.id);
+    final error = await AppScope.of(context).toggleLikeAsync(activity.id);
+    if (error != null && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   Future<void> _toggleVote(BuildContext context, Activity activity) async {
     if (!await ensureSignedIn(context) || !context.mounted) return;
-    AppScope.of(context).toggleVote(activity.id);
+    final error = await AppScope.of(context).toggleTeamVoteAsync(activity.id);
+    if (error != null && context.mounted) {
+      final isNoTeam = error == kNeedTeamToVoteMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error),
+          action: isNoTeam && onNavigateTab != null
+              ? SnackBarAction(
+                  label: 'Đội của bạn',
+                  onPressed: () => onNavigateTab!(2),
+                )
+              : null,
+        ),
+      );
+    }
   }
 
   Future<void> _removeSaved(BuildContext context, Activity activity) async {
@@ -94,10 +113,10 @@ class SavedPage extends StatelessWidget {
                         liked: state.isLiked(a.id),
                         voted: state.isVoted(a.id),
                         likeCount: state.likeCount(a.id),
-                        voteCount: state.voteCount(a.id),
                         onSave: () => _removeSaved(context, a),
                         onLike: () => _toggleLike(context, a),
                         onVote: () => _toggleVote(context, a),
+                        onNavigateTab: onNavigateTab,
                       ),
                     ),
                 ],

@@ -65,12 +65,31 @@ class _ExplorePageState extends State<ExplorePage> {
 
   Future<void> _toggleLike(Activity activity) async {
     if (!await ensureSignedIn(context) || !mounted) return;
-    AppScope.of(context).toggleLike(activity.id);
+    final error = await AppScope.of(context).toggleLikeAsync(activity.id);
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   Future<void> _toggleVote(Activity activity) async {
     if (!await ensureSignedIn(context) || !mounted) return;
-    AppScope.of(context).toggleVote(activity.id);
+    final error = await AppScope.of(context).toggleTeamVoteAsync(activity.id);
+    if (error != null && mounted) {
+      final isNoTeam = error == kNeedTeamToVoteMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error),
+          action: isNoTeam && widget.onNavigateTab != null
+              ? SnackBarAction(
+                  label: 'Đội của bạn',
+                  onPressed: () => widget.onNavigateTab!(2),
+                )
+              : null,
+        ),
+      );
+    }
   }
 
   Future<void> _toggleSave(Activity activity) async {
@@ -356,10 +375,10 @@ class _ExplorePageState extends State<ExplorePage> {
                           liked: state.isLiked(a.id),
                           voted: state.isVoted(a.id),
                           likeCount: state.likeCount(a.id),
-                          voteCount: state.voteCount(a.id),
                           onSave: () => _toggleSave(a),
                           onLike: () => _toggleLike(a),
                           onVote: () => _toggleVote(a),
+                          onNavigateTab: widget.onNavigateTab,
                         ),
                       ),
                   ],
@@ -425,17 +444,22 @@ class CoverImage extends StatelessWidget {
         _gradientFallback(),
       if (onSave != null)
         Positioned(
-          right: 10,
-          top: 10,
+          right: 8,
+          top: 8,
           child: Material(
             color: Colors.white,
+            elevation: 1,
             shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
             child: IconButton(
               key: const Key('bookmark'),
-              tooltip: 'Lưu hoạt động',
+              tooltip: saved ? 'Bỏ lưu hoạt động' : 'Lưu hoạt động',
+              constraints: const BoxConstraints(minWidth: 46, minHeight: 46),
+              padding: const EdgeInsets.all(10),
               icon: Icon(
                 saved ? Icons.bookmark : Icons.bookmark_border,
                 color: kInk,
+                size: 22,
               ),
               onPressed: onSave,
             ),
@@ -457,6 +481,7 @@ class ActivityCard extends StatelessWidget {
     this.voteCount = 0,
     this.onLike,
     this.onVote,
+    this.onNavigateTab,
   });
 
   final Activity activity;
@@ -464,6 +489,23 @@ class ActivityCard extends StatelessWidget {
   final int likeCount, voteCount;
   final VoidCallback onSave;
   final VoidCallback? onLike, onVote;
+  final ValueChanged<int>? onNavigateTab;
+
+  void _openDetail(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          body: SafeArea(
+            child: ActivityDetailPage(
+              id: activity.id,
+              onNavigateTab: onNavigateTab,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   void _openOrganization(BuildContext context) {
     Navigator.of(context).push(
@@ -480,69 +522,80 @@ class ActivityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = activity;
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: kLine),
-        color: Colors.white,
+        side: const BorderSide(color: kLine),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CoverImage(saved: saved, onSave: onSave, imageUrl: a.imageUrl),
-          const SizedBox(height: 10),
-          ActivityMeta(
-            activity: a,
-            onOrgTap: () => _openOrganization(context),
-          ),
-          const SizedBox(height: 8),
-          Row(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: Key('card-${a.id}'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _openDetail(context),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Reaction(
-                key: Key('like-${a.id}'),
-                icon: liked ? Icons.thumb_up_alt : Icons.thumb_up_alt_outlined,
-                count: likeCount,
-                color: liked ? kInk : kMute,
-                onTap: onLike,
-                tooltip: liked ? 'Bỏ thích' : 'Thích',
+              CoverImage(saved: saved, onSave: onSave, imageUrl: a.imageUrl),
+              const SizedBox(height: 10),
+              ActivityMeta(
+                activity: a,
+                onOrgTap: () => _openOrganization(context),
               ),
-              const SizedBox(width: 14),
-              _Reaction(
-                key: Key('vote-${a.id}'),
-                icon: voted ? Icons.lightbulb : Icons.lightbulb_outline,
-                count: voteCount,
-                color: voted ? const Color(0xFFE0A800) : kMute,
-                onTap: onVote,
-                tooltip: voted ? 'Bỏ đề xuất' : 'Đề xuất',
-              ),
-              const Spacer(),
-              Text(
-                '${a.slots} chỗ',
-                style: const TextStyle(fontSize: 11, color: kMute),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  _Reaction(
+                    key: Key('like-${a.id}'),
+                    icon: liked
+                        ? Icons.thumb_up_alt
+                        : Icons.thumb_up_alt_outlined,
+                    count: likeCount,
+                    showCount: true,
+                    color: liked ? kInk : kMute,
+                    backgroundColor: liked ? kPale : Colors.transparent,
+                    onTap: onLike,
+                    tooltip: liked ? 'Bỏ thích' : 'Thích',
+                  ),
+                  const SizedBox(width: 6),
+                  _Reaction(
+                    key: Key('vote-${a.id}'),
+                    icon: voted ? Icons.lightbulb : Icons.lightbulb_outline,
+                    showCount: false,
+                    color: voted ? const Color(0xFFD99B00) : kMute,
+                    backgroundColor: voted
+                        ? const Color(0xFFFFF8E1)
+                        : Colors.transparent,
+                    onTap: onVote,
+                    tooltip: voted
+                        ? 'Bỏ đề xuất cho đội'
+                        : 'Đề xuất cho đội',
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    key: Key('detail-${a.id}'),
+                    onPressed: () => _openDetail(context),
+                    icon: const Text(
+                      'Xem chi tiết',
+                      style: TextStyle(
+                        color: kInk,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                    label: const Icon(
+                      Icons.arrow_forward,
+                      size: 15,
+                      color: kInk,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          TextButton.icon(
-            key: Key('detail-${a.id}'),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => Scaffold(
-                    body: SafeArea(child: ActivityDetailPage(id: a.id)),
-                  ),
-                ),
-              );
-            },
-            icon: const Text(
-              'Xem chi tiết',
-              style: TextStyle(color: kInk, fontWeight: FontWeight.w600),
-            ),
-            label: const Icon(Icons.arrow_forward, size: 16, color: kInk),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -552,47 +605,63 @@ class _Reaction extends StatelessWidget {
   const _Reaction({
     super.key,
     required this.icon,
-    required this.count,
+    this.count = 0,
+    this.showCount = true,
     required this.color,
+    this.backgroundColor = Colors.transparent,
     required this.tooltip,
     this.onTap,
   });
 
   final IconData icon;
   final int count;
+  final bool showCount;
   final Color color;
+  final Color backgroundColor;
   final String tooltip;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Tooltip(
     message: tooltip,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 4),
-            Text(
-              '$count',
-              style: TextStyle(
-                fontSize: 12,
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
+    child: Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 46, minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 20, color: color),
+                if (showCount) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
         ),
       ),
     ),
   );
 }
 
-/// Tag + số chỗ + tên + tổ chức + địa điểm/thời gian. Dùng chung cho thẻ và trang chi tiết.
+/// Tag + số lượng (registeredCount/slots) + tên + tổ chức + địa điểm/thời gian.
+/// Dùng chung cho thẻ và trang chi tiết.
 class ActivityMeta extends StatelessWidget {
   const ActivityMeta({
     super.key,
@@ -651,9 +720,24 @@ class ActivityMeta extends StatelessWidget {
                 style: const TextStyle(fontSize: 11, color: kInk),
               ),
             ),
-            Text(
-              'Cần ${a.slots} người',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF2C7A58)),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.people_outline,
+                  size: 14,
+                  color: Color(0xFF2C7A58),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  a.slotsSummary,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF2C7A58),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -673,7 +757,7 @@ class ActivityMeta extends StatelessWidget {
             onTap: onOrgTap,
             borderRadius: BorderRadius.circular(4),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: orgRow,
             ),
           )

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/core/utils/content_filter.dart';
 import 'package:vco_network/models/activity.dart';
 import 'package:vco_network/models/organization.dart';
 import 'package:vco_network/screens/organization/organization_form_page.dart';
@@ -28,6 +29,7 @@ class _PostEditorPageState extends State<PostEditorPage> {
   late final TextEditingController _city;
   late final TextEditingController _date;
   late final TextEditingController _slots;
+  late final TextEditingController _registeredCount;
   late final TextEditingController _url;
   late final TextEditingController _imageUrl;
   late final TextEditingController _skills;
@@ -63,6 +65,9 @@ class _PostEditorPageState extends State<PostEditorPage> {
           : formatVietnameseDateRange(_startTime, _endTime),
     );
     _slots = TextEditingController(text: (initial?.slots ?? 10).toString());
+    _registeredCount = TextEditingController(
+      text: (initial?.registeredCount ?? 0).toString(),
+    );
     _url = TextEditingController(text: initial?.registrationUrl ?? '');
     _imageUrl = TextEditingController(text: initial?.imageUrl ?? '');
     _skills = TextEditingController(text: initial?.skills.join(', ') ?? '');
@@ -119,6 +124,7 @@ class _PostEditorPageState extends State<PostEditorPage> {
     _city.dispose();
     _date.dispose();
     _slots.dispose();
+    _registeredCount.dispose();
     _url.dispose();
     _imageUrl.dispose();
     _skills.dispose();
@@ -244,6 +250,7 @@ class _PostEditorPageState extends State<PostEditorPage> {
       category: _category,
       registrationUrl: _url.text.trim(),
       slots: int.parse(_slots.text.trim()),
+      registeredCount: int.tryParse(_registeredCount.text.trim()) ?? 0,
       skills: _skills.text
           .split(',')
           .map((s) => s.trim())
@@ -419,6 +426,7 @@ class _PostEditorPageState extends State<PostEditorPage> {
                   constraints: const BoxConstraints(maxWidth: 900),
                   child: Form(
                     key: _formKey,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -453,10 +461,21 @@ class _PostEditorPageState extends State<PostEditorPage> {
                           decoration: const InputDecoration(
                             labelText: 'Tên hoạt động *',
                             border: OutlineInputBorder(),
+                            errorMaxLines: 2,
+                            errorStyle: TextStyle(
+                              color: Color(0xFFB71C1C),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          validator: (v) => (v ?? '').trim().length < 5
-                              ? 'Tên hoạt động cần ít nhất 5 ký tự.'
-                              : null,
+                          validator: (v) {
+                            if ((v ?? '').trim().length < 5) {
+                              return 'Tên hoạt động cần ít nhất 5 ký tự.';
+                            }
+                            return ContentFilter.validate(
+                              v,
+                              fieldLabel: 'Tên hoạt động',
+                            );
+                          },
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
@@ -468,10 +487,21 @@ class _PostEditorPageState extends State<PostEditorPage> {
                             labelText: 'Mô tả hoạt động *',
                             alignLabelWithHint: true,
                             border: OutlineInputBorder(),
+                            errorMaxLines: 2,
+                            errorStyle: TextStyle(
+                              color: Color(0xFFB71C1C),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          validator: (v) => (v ?? '').trim().length < 20
-                              ? 'Mô tả cần ít nhất 20 ký tự.'
-                              : null,
+                          validator: (v) {
+                            if ((v ?? '').trim().length < 20) {
+                              return 'Mô tả cần ít nhất 20 ký tự.';
+                            }
+                            return ContentFilter.validate(
+                              v,
+                              fieldLabel: 'Mô tả hoạt động',
+                            );
+                          },
                         ),
                         const SizedBox(height: 12),
                         if (wide)
@@ -496,12 +526,21 @@ class _PostEditorPageState extends State<PostEditorPage> {
                               Expanded(child: _cityField()),
                               const SizedBox(width: 12),
                               Expanded(child: _slotsField()),
+                              const SizedBox(width: 12),
+                              Expanded(child: _registeredCountField()),
                             ],
                           )
                         else ...[
                           _cityField(),
                           const SizedBox(height: 12),
-                          _slotsField(),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: _slotsField()),
+                              const SizedBox(width: 12),
+                              Expanded(child: _registeredCountField()),
+                            ],
+                          ),
                         ],
                         const SizedBox(height: 12),
                         _dateTimePickers(wide),
@@ -575,7 +614,14 @@ class _PostEditorPageState extends State<PostEditorPage> {
                             hintText: 'Thiết kế, Truyền thông, Ngoại ngữ',
                             prefixIcon: Icon(Icons.auto_awesome_outlined),
                             border: OutlineInputBorder(),
+                            errorMaxLines: 2,
+                            errorStyle: TextStyle(
+                              color: Color(0xFFB71C1C),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
+                          validator: (v) =>
+                              ContentFilter.validate(v, fieldLabel: 'Kỹ năng'),
                         ),
                         if (isAdmin) ...[
                           const SizedBox(height: 12),
@@ -775,9 +821,16 @@ class _PostEditorPageState extends State<PostEditorPage> {
       labelText: 'Địa điểm *',
       prefixIcon: Icon(Icons.location_on_outlined),
       border: OutlineInputBorder(),
+      errorMaxLines: 2,
+      errorStyle: TextStyle(
+        color: Color(0xFFB71C1C),
+        fontWeight: FontWeight.w600,
+      ),
     ),
-    validator: (v) =>
-        (v ?? '').trim().isEmpty ? 'Vui lòng nhập địa điểm.' : null,
+    validator: (v) {
+      if ((v ?? '').trim().isEmpty) return 'Vui lòng nhập địa điểm.';
+      return ContentFilter.validate(v, fieldLabel: 'Địa điểm');
+    },
   );
 
   Widget _dateField() => TextFormField(
@@ -788,9 +841,16 @@ class _PostEditorPageState extends State<PostEditorPage> {
       hintText: 'Chủ Nhật, 20/12/2026 (08:00 - 11:30)',
       prefixIcon: Icon(Icons.event_outlined),
       border: OutlineInputBorder(),
+      errorMaxLines: 2,
+      errorStyle: TextStyle(
+        color: Color(0xFFB71C1C),
+        fontWeight: FontWeight.w600,
+      ),
     ),
-    validator: (v) =>
-        (v ?? '').trim().isEmpty ? 'Vui lòng nhập thời gian.' : null,
+    validator: (v) {
+      if ((v ?? '').trim().isEmpty) return 'Vui lòng nhập thời gian.';
+      return ContentFilter.validate(v, fieldLabel: 'Thời gian');
+    },
   );
 
   Widget _slotsField() => TextFormField(
@@ -798,13 +858,35 @@ class _PostEditorPageState extends State<PostEditorPage> {
     controller: _slots,
     keyboardType: TextInputType.number,
     decoration: const InputDecoration(
-      labelText: 'Số người cần *',
+      labelText: 'Số lượng tối đa *',
       prefixIcon: Icon(Icons.groups_outlined),
       border: OutlineInputBorder(),
     ),
     validator: (v) {
       final slots = int.tryParse((v ?? '').trim());
       if (slots == null || slots <= 0) return 'Nhập số nguyên lớn hơn 0.';
+      return null;
+    },
+  );
+
+  Widget _registeredCountField() => TextFormField(
+    key: const Key('post-registered-count'),
+    controller: _registeredCount,
+    keyboardType: TextInputType.number,
+    decoration: const InputDecoration(
+      labelText: 'Đã đăng ký (tùy chọn)',
+      prefixIcon: Icon(Icons.how_to_reg_outlined),
+      border: OutlineInputBorder(),
+    ),
+    validator: (v) {
+      final raw = (v ?? '').trim();
+      if (raw.isEmpty) return null;
+      final count = int.tryParse(raw);
+      if (count == null || count < 0) return 'Nhập số >= 0.';
+      final maxSlots = int.tryParse(_slots.text.trim());
+      if (maxSlots != null && count > maxSlots) {
+        return 'Không vượt quá số tối đa ($maxSlots).';
+      }
       return null;
     },
   );

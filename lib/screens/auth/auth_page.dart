@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/core/utils/content_filter.dart';
 
 /// Mở trang đăng nhập nếu cần và trả về true khi người dùng đã đăng nhập.
 Future<bool> ensureSignedIn(BuildContext context) async {
@@ -180,10 +181,21 @@ class _AuthPageState extends State<AuthPage> {
                           labelText: 'Họ và tên',
                           prefixIcon: Icon(Icons.person_outline),
                           border: OutlineInputBorder(),
+                          errorMaxLines: 2,
+                          errorStyle: TextStyle(
+                            color: Color(0xFFB71C1C),
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        validator: (v) => (v ?? '').trim().length < 2
-                            ? 'Vui lòng nhập họ tên.'
-                            : null,
+                        validator: (v) {
+                          if ((v ?? '').trim().length < 2) {
+                            return 'Vui lòng nhập họ tên.';
+                          }
+                          return ContentFilter.validate(
+                            v,
+                            fieldLabel: 'Họ và tên',
+                          );
+                        },
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<UserRole>(
@@ -217,10 +229,21 @@ class _AuthPageState extends State<AuthPage> {
                             labelText: 'Tên tổ chức / câu lạc bộ',
                             prefixIcon: Icon(Icons.apartment_outlined),
                             border: OutlineInputBorder(),
+                            errorMaxLines: 2,
+                            errorStyle: TextStyle(
+                              color: Color(0xFFB71C1C),
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          validator: (v) => (v ?? '').trim().isEmpty
-                              ? 'Vui lòng nhập tên tổ chức.'
-                              : null,
+                          validator: (v) {
+                            if ((v ?? '').trim().isEmpty) {
+                              return 'Vui lòng nhập tên tổ chức.';
+                            }
+                            return ContentFilter.validate(
+                              v,
+                              fieldLabel: 'Tên tổ chức',
+                            );
+                          },
                         ),
                       ],
                       const SizedBox(height: 12),

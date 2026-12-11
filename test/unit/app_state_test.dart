@@ -281,4 +281,69 @@ void main() {
       expect(state.teamMembers.length, before);
     });
   });
+
+  group('Đội tình nguyện & Bóng đèn đề xuất -> Dự định', () {
+    test('chưa có đội thì bấm bóng đèn trả thông báo nhắc và không đổi dữ liệu', () async {
+      final state = AppState.seeded();
+      state.login(email: 'org@vc.vn', password: '123456');
+      expect(state.myTeam, isNull);
+
+      final error = await state.toggleTeamVoteAsync('a1');
+      expect(error, kNeedTeamToVoteMessage);
+      expect(state.teamVoteCount('a1'), 0);
+    });
+
+    test('hoạt động 0 bóng đèn không vào Đề xuất, đạt > 1/2 thành viên tự lên Dự định', () async {
+      final state = AppState.seeded();
+      state.login(email: 'volunteer@vc.vn', password: '123456');
+      expect(state.myTeam?.id, 'team-vits');
+      expect(state.myTeamMembers.length, 2);
+
+      // Ban đầu: a1 ở Dự định (trưởng nhóm chọn), a2 có 1/2 phiếu ở Đề xuất, a3 có 0 phiếu không hiện
+      expect(state.plannedTeamActivities.map((e) => e.activity.id), contains('a1'));
+      expect(state.recommendedTeamActivities.map((e) => e.activity.id), equals(['a2']));
+      expect(state.recommendedTeamActivities.any((e) => e.activity.id == 'a3'), isFalse);
+
+      // u-vol bầu thêm cho a2 -> đạt 2/2 (> 1/2) -> tự động chuyển sang Dự định
+      final err = await state.toggleTeamVoteAsync('a2');
+      expect(err, isNull);
+      expect(state.plannedTeamActivities.map((e) => e.activity.id), containsAll(['a1', 'a2']));
+      expect(state.recommendedTeamActivities.any((e) => e.activity.id == 'a2'), isFalse);
+
+      // Trưởng nhóm chốt trực tiếp a3 rồi gỡ ra
+      expect(await state.addTeamPlanAsync('a3'), isNull);
+      expect(state.plannedTeamActivities.map((e) => e.activity.id), contains('a3'));
+      expect(await state.removeTeamPlanAsync('a3'), isNull);
+      expect(state.plannedTeamActivities.any((e) => e.activity.id == 'a3'), isFalse);
+    });
+
+    test('tạo đội, tìm đội, tham gia đội và rời đội (tự giải tán nếu là người cuối)', () async {
+      final state = AppState.seeded();
+      state.register(
+        name: 'TNV Mới',
+        email: 'tnvmoi@vc.vn',
+        password: '123456',
+        role: UserRole.volunteer,
+      );
+      expect(state.myTeam, isNull);
+
+      expect(
+        await state.createTeamAsync(
+          name: 'Đội Tình Nguyện Bách Khoa',
+          university: 'HUST',
+          description: 'Cùng nhau hành động.',
+        ),
+        isNull,
+      );
+      expect(state.myTeam?.name, 'Đội Tình Nguyện Bách Khoa');
+      expect(state.isMyTeamLeader, isTrue);
+      expect(state.myTeamMembers.length, 1);
+
+      final found = await state.searchTeamsAsync(query: 'Bách Khoa');
+      expect(found.any((t) => t.name == 'Đội Tình Nguyện Bách Khoa'), isTrue);
+
+      expect(await state.leaveTeamAsync(), isNull);
+      expect(state.myTeam, isNull);
+    });
+  });
 }
