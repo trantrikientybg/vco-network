@@ -31,6 +31,7 @@ class OpportunityService {
   }
 
   /// Lấy danh sách cơ hội kèm thông tin tổ chức (`organizations(*)`), sắp xếp mới nhất.
+  /// RLS tự động trả về bài `published`, bài của `owner_id = auth.uid()`, hoặc toàn bộ nếu là `admin`.
   Future<List<Activity>> fetchOpportunities() async {
     final rows = await _client
         .from('opportunities')
@@ -39,6 +40,153 @@ class OpportunityService {
     return (rows as List<dynamic>)
         .map((row) => Activity.fromJson(Map<String, dynamic>.from(row as Map)))
         .toList(growable: false);
+  }
+
+  /// Tạo mới một cơ hội tình nguyện trên bảng `public.opportunities`.
+  Future<Activity> createOpportunity({
+    required String organizationId,
+    required String ownerId,
+    required String title,
+    required String description,
+    required String location,
+    required DateTime startTime,
+    required DateTime endTime,
+    required String dateText,
+    required String category,
+    required String registrationUrl,
+    required int slots,
+    required List<String> skills,
+    String? imageUrl,
+    PostStatus status = PostStatus.pending,
+  }) async {
+    final cleanImage = imageUrl?.trim();
+    final payload = <String, dynamic>{
+      'organization_id': organizationId,
+      'owner_id': ownerId,
+      'title': title.trim(),
+      'description': description.trim(),
+      'location': location.trim(),
+      'start_time': startTime.toUtc().toIso8601String(),
+      'end_time': endTime.toUtc().toIso8601String(),
+      'date_text': dateText.trim(),
+      'category': category.trim(),
+      'registration_url': registrationUrl.trim(),
+      'image_url': (cleanImage != null && cleanImage.isNotEmpty)
+          ? cleanImage
+          : null,
+      'slots': slots,
+      'skills': skills,
+      'status': status.dbValue,
+    };
+
+    final row = await _client
+        .from('opportunities')
+        .insert(payload)
+        .select('*, organizations(*)')
+        .single();
+    return Activity.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  /// Cập nhật nội dung một cơ hội tình nguyện.
+  /// Với chủ bài (non-admin), `status` chỉ nên truyền `'pending'` hoặc `'closed'` để đúng RLS.
+  Future<Activity> updateOpportunity({
+    required String id,
+    String? organizationId,
+    required String title,
+    required String description,
+    required String location,
+    required DateTime startTime,
+    required DateTime endTime,
+    required String dateText,
+    required String category,
+    required String registrationUrl,
+    required int slots,
+    required List<String> skills,
+    String? imageUrl,
+    PostStatus? status,
+    bool clearRejectionReason = false,
+  }) async {
+    final cleanImage = imageUrl?.trim();
+    final payload = <String, dynamic>{
+      if (organizationId != null && organizationId.trim().isNotEmpty)
+        'organization_id': organizationId.trim(),
+      'title': title.trim(),
+      'description': description.trim(),
+      'location': location.trim(),
+      'start_time': startTime.toUtc().toIso8601String(),
+      'end_time': endTime.toUtc().toIso8601String(),
+      'date_text': dateText.trim(),
+      'category': category.trim(),
+      'registration_url': registrationUrl.trim(),
+      'image_url': (cleanImage != null && cleanImage.isNotEmpty)
+          ? cleanImage
+          : null,
+      'slots': slots,
+      'skills': skills,
+      if (status != null) 'status': status.dbValue,
+      if (clearRejectionReason) 'rejection_reason': null,
+    };
+
+    final row = await _client
+        .from('opportunities')
+        .update(payload)
+        .eq('id', id)
+        .select('*, organizations(*)')
+        .single();
+    return Activity.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  /// Cập nhật trạng thái bài đăng (`published`, `rejected` kèm `rejection_reason`, `closed`, `pending`).
+  Future<Activity> updateOpportunityStatus({
+    required String id,
+    required PostStatus status,
+    String? rejectionReason,
+  }) async {
+    final payload = <String, dynamic>{
+      'status': status.dbValue,
+      if (status == PostStatus.rejected)
+        'rejection_reason':
+            (rejectionReason == null || rejectionReason.trim().isEmpty)
+            ? 'Không đạt yêu cầu kiểm duyệt.'
+            : rejectionReason.trim()
+      else if (status == PostStatus.published || status == PostStatus.pending)
+        'rejection_reason': null,
+    };
+
+    final row = await _client
+        .from('opportunities')
+        .update(payload)
+        .eq('id', id)
+        .select('*, organizations(*)')
+        .single();
+    return Activity.fromJson(Map<String, dynamic>.from(row));
+  }
+
+  /// Xóa bài đăng theo `id`.
+  Future<void> deleteOpportunity(String id) async {
+    await _client.from('opportunities').delete().eq('id', id);
+  }
+
+  /// Lấy toàn bộ báo cáo từ bảng `public.reports` (kèm tiêu đề bài đăng) cho Admin.
+  Future<List<Map<String, dynamic>>> getAllReports() async {
+    final rows = await _client
+        .from('reports')
+        .select('*, opportunities(id, title)')
+        .order('created_at', ascending: false);
+    return (rows as List<dynamic>)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+
+  /// Admin cập nhật trạng thái báo cáo (`resolved` | `dismissed`).
+  Future<void> updateReportStatus({
+    required String reportId,
+    required String status,
+  }) async {
+    await _client
+        .from('reports')
+        .update({'status': status})
+        .eq('id', reportId);
   }
 
   /// Lấy danh sách `opportunity_id` đã lưu của user hiện tại.

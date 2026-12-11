@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
 import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/models/organization.dart';
 import 'package:vco_network/screens/activity/activity_detail_page.dart';
 import 'package:vco_network/screens/activity/post_editor_page.dart';
 import 'package:vco_network/widgets/status_chip.dart';
@@ -40,6 +41,21 @@ class AdminPage extends StatelessWidget {
           backgroundColor: Colors.white,
           foregroundColor: kInk,
           title: const Text('Bảng điều khiển quản trị'),
+          actions: [
+            if (state.isSupabaseMode)
+              IconButton(
+                key: const Key('admin-refresh'),
+                tooltip: 'Tải lại dữ liệu từ Supabase',
+                onPressed: state.isLoading ? null : state.refresh,
+                icon: state.isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh),
+              ),
+          ],
           bottom: const TabBar(
             isScrollable: true,
             labelColor: kInk,
@@ -283,7 +299,7 @@ class _PostsTabState extends State<_PostsTab> {
     var items = filterActivities(state.activities, query: _search.text);
     if (_status != 'all') {
       items = items
-          .where((a) => a.status.name == _status)
+          .where((a) => a.effectiveStatus.name == _status)
           .toList(growable: false);
     }
     return _TabScroll(
@@ -393,20 +409,14 @@ class _OrganizationsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final organizations = state.organizations;
-    String? contactFor(String org) {
-      for (final user in state.users) {
-        if (user.organization == org) return user.email;
-      }
-      return null;
-    }
+    final organizations = state.organizationList;
 
     return _TabScroll(
       children: [
         const _SectionTitle(
           'Xác minh tổ chức',
           subtitle:
-              'Trạng thái xác minh phản ánh các bước kiểm tra thông tin đã thực hiện, không phải chứng nhận pháp lý.',
+              'Đối chiếu mô tả và thông tin liên hệ trước khi chuyển trạng thái xác minh (Chờ xác minh / Đã xác minh / Từ chối).',
         ),
         if (organizations.isEmpty)
           const _EmptyBox(
@@ -416,14 +426,26 @@ class _OrganizationsTab extends StatelessWidget {
         else
           for (final org in organizations)
             _OrganizationRow(
-              name: org,
-              verified: state.isOrganizationVerified(org),
-              activityCount: state.activities.where((a) => a.org == org).length,
-              pendingCount: state.pendingActivities
-                  .where((a) => a.org == org)
+              organization: org,
+              activityCount: state.activities
+                  .where((a) => a.organizationId == org.id || a.org == org.name)
                   .length,
-              contact: contactFor(org),
-              onChanged: (value) => state.setOrganizationVerified(org, value),
+              pendingCount: state.pendingActivities
+                  .where((a) => a.organizationId == org.id || a.org == org.name)
+                  .length,
+              onStatusChanged: (nextStatus) async {
+                final error = await state
+                    .setOrganizationVerificationStatusAsync(org.id, nextStatus);
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      error ??
+                          'Đã cập nhật "${org.name}" thành "${nextStatus.label}".',
+                    ),
+                  ),
+                );
+              },
             ),
       ],
     );
@@ -620,7 +642,7 @@ class _AdminActivityCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              StatusChip(status: activity.status),
+              StatusChip(status: activity.effectiveStatus),
             ],
           ),
           const SizedBox(height: 4),
@@ -719,10 +741,11 @@ class _AdminActivityCard extends StatelessWidget {
               if (activity.status == PostStatus.published)
                 OutlinedButton.icon(
                   key: Key('close-${activity.id}'),
-                  onPressed: () {
-                    state.closeActivity(activity.id);
+                  onPressed: () async {
+                    final error = await state.closeActivityAsync(activity.id);
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Đã đóng bài đăng.')),
+                      SnackBar(content: Text(error ?? 'Đã đóng bài đăng.')),
                     );
                   },
                   icon: const Icon(Icons.lock_outline, size: 16),
@@ -732,11 +755,12 @@ class _AdminActivityCard extends StatelessWidget {
                   activity.status == PostStatus.rejected)
                 OutlinedButton.icon(
                   key: Key('reopen-${activity.id}'),
-                  onPressed: () {
-                    state.reopenActivity(activity.id);
+                  onPressed: () async {
+                    final error = await state.reopenActivityAsync(activity.id);
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Đã công khai lại bài đăng.'),
+                      SnackBar(
+                        content: Text(error ?? 'Đã công khai lại bài đăng.'),
                       ),
                     );
                   },
@@ -778,11 +802,16 @@ class _AdminActivityCard extends StatelessWidget {
     );
   }
 
-  void _approve(BuildContext context, AppState state, Activity activity) {
-    state.approveActivity(activity.id);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Đã duyệt "${activity.title}".')));
+  Future<void> _approve(
+    BuildContext context,
+    AppState state,
+    Activity activity,
+  ) async {
+    final error = await state.approveActivityAsync(activity.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? 'Đã duyệt "${activity.title}".')),
+    );
   }
 
   Future<void> _reject(
@@ -795,9 +824,10 @@ class _AdminActivityCard extends StatelessWidget {
       builder: (_) => const _RejectDialog(),
     );
     if (reason != null && context.mounted) {
-      state.rejectActivity(activity.id, reason);
+      final error = await state.rejectActivityAsync(activity.id, reason);
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Đã từ chối "${activity.title}".')),
+        SnackBar(content: Text(error ?? 'Đã từ chối "${activity.title}".')),
       );
     }
   }
@@ -828,10 +858,11 @@ class _AdminActivityCard extends StatelessWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      state.deleteActivity(activity.id);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Đã xóa bài đăng.')));
+      final error = await state.deleteActivityAsync(activity.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error ?? 'Đã xóa bài đăng.')),
+      );
     }
   }
 }
@@ -930,7 +961,9 @@ class _ReportCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  activity?.title ?? 'Bài đăng không còn tồn tại',
+                  activity?.title ??
+                      report.activityTitle ??
+                      'Bài đăng không còn tồn tại',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     color: kInk,
@@ -979,11 +1012,17 @@ class _ReportCard extends StatelessWidget {
                   ),
                 TextButton.icon(
                   key: Key('resolve-${report.id}'),
-                  onPressed: () {
-                    state.resolveReport(report.id);
+                  onPressed: () async {
+                    final error = await state.updateReportStatusAsync(
+                      report.id,
+                      ReportStatus.resolved,
+                    );
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Đã đánh dấu báo cáo là đã xử lý.'),
+                      SnackBar(
+                        content: Text(
+                          error ?? 'Đã đánh dấu báo cáo là đã xử lý.',
+                        ),
                       ),
                     );
                   },
@@ -992,10 +1031,14 @@ class _ReportCard extends StatelessWidget {
                 ),
                 TextButton.icon(
                   key: Key('dismiss-${report.id}'),
-                  onPressed: () {
-                    state.dismissReport(report.id);
+                  onPressed: () async {
+                    final error = await state.updateReportStatusAsync(
+                      report.id,
+                      ReportStatus.dismissed,
+                    );
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Đã bỏ qua báo cáo.')),
+                      SnackBar(content: Text(error ?? 'Đã bỏ qua báo cáo.')),
                     );
                   },
                   icon: const Icon(Icons.undo, size: 16),
@@ -1003,12 +1046,22 @@ class _ReportCard extends StatelessWidget {
                 ),
                 if (activity != null && activity.status == PostStatus.published)
                   OutlinedButton.icon(
-                    onPressed: () {
-                      state.closeActivity(activity.id);
-                      state.resolveReport(report.id);
+                    onPressed: () async {
+                      final closeErr = await state.closeActivityAsync(
+                        activity.id,
+                      );
+                      final reportErr = await state.updateReportStatusAsync(
+                        report.id,
+                        ReportStatus.resolved,
+                      );
+                      if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Đã đóng bài và xử lý báo cáo.'),
+                        SnackBar(
+                          content: Text(
+                            closeErr ??
+                                reportErr ??
+                                'Đã đóng bài và xử lý báo cáo.',
+                          ),
                         ),
                       );
                     },
@@ -1033,75 +1086,167 @@ class _ReportCard extends StatelessWidget {
 
 class _OrganizationRow extends StatelessWidget {
   const _OrganizationRow({
-    required this.name,
-    required this.verified,
+    required this.organization,
     required this.activityCount,
     required this.pendingCount,
-    required this.onChanged,
-    this.contact,
+    required this.onStatusChanged,
   });
 
-  final String name;
-  final bool verified;
+  final Organization organization;
   final int activityCount, pendingCount;
-  final String? contact;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<VerificationStatus> onStatusChanged;
 
   @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: kLine),
-    ),
-    child: Row(
-      children: [
-        CircleAvatar(
-          backgroundColor: verified ? kPale : const Color(0xFFFFF3E0),
-          child: Icon(
-            verified ? Icons.verified : Icons.pending_outlined,
-            size: 20,
-            color: verified ? const Color(0xFF2C7A58) : const Color(0xFFB26A00),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
+  Widget build(BuildContext context) {
+    final status = organization.verificationStatus;
+    final (color, bg, icon) = switch (status) {
+      VerificationStatus.verified => (
+        const Color(0xFF2C7A58),
+        kPale,
+        Icons.verified,
+      ),
+      VerificationStatus.pending => (
+        const Color(0xFFB26A00),
+        const Color(0xFFFFF3E0),
+        Icons.hourglass_top,
+      ),
+      VerificationStatus.rejected => (
+        const Color(0xFFB71C1C),
+        const Color(0xFFFFEBEE),
+        Icons.gpp_bad_outlined,
+      ),
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                name,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: kInk,
-                ),
+              CircleAvatar(
+                backgroundColor: bg,
+                child: Icon(icon, size: 20, color: color),
               ),
-              Text(
-                '$activityCount bài đăng · $pendingCount chờ duyệt'
-                '${contact == null ? '' : ' · $contact'}',
-                style: const TextStyle(fontSize: 10, color: kMute),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            organization.name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              color: kInk,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: color.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Text(
+                            status.label,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$activityCount bài đăng · $pendingCount chờ duyệt',
+                      style: const TextStyle(fontSize: 11, color: kMute),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-        ),
-        Column(
-          children: [
-            Switch(
-              key: Key('verify-$name'),
-              value: verified,
-              onChanged: onChanged,
-            ),
+          if (organization.description.isNotEmpty) ...[
+            const SizedBox(height: 8),
             Text(
-              verified ? 'Đã xác minh' : 'Chưa xác minh',
-              style: const TextStyle(fontSize: 9, color: kMute),
+              organization.description,
+              style: const TextStyle(fontSize: 12, color: kInk, height: 1.4),
             ),
           ],
-        ),
-      ],
-    ),
-  );
+          if (organization.contact.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: kPale,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(
+                'Liên hệ đối chiếu: ${organization.contact}',
+                style: const TextStyle(fontSize: 11, color: kInk),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          SegmentedButton<VerificationStatus>(
+            key: Key('verify-${organization.name}'),
+            segments: [
+              ButtonSegment(
+                value: VerificationStatus.pending,
+                label: Text(
+                  'Chờ xác minh',
+                  key: Key('verify-pending-${organization.name}'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+              ButtonSegment(
+                value: VerificationStatus.verified,
+                label: Text(
+                  'Đã xác minh',
+                  key: Key('verify-verified-${organization.name}'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+              ButtonSegment(
+                value: VerificationStatus.rejected,
+                label: Text(
+                  'Từ chối',
+                  key: Key('verify-rejected-${organization.name}'),
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+            ],
+            selected: {status},
+            onSelectionChanged: (selection) {
+              if (selection.isNotEmpty && selection.first != status) {
+                onStatusChanged(selection.first);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _StatTile extends StatelessWidget {

@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
 import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/models/organization.dart';
 import 'package:vco_network/screens/activity/activity_detail_page.dart';
 import 'package:vco_network/screens/activity/post_editor_page.dart';
 import 'package:vco_network/screens/admin/admin_page.dart';
 import 'package:vco_network/screens/auth/auth_page.dart';
+import 'package:vco_network/screens/organization/organization_form_page.dart';
 import 'package:vco_network/widgets/status_chip.dart';
 
 class AccountPage extends StatelessWidget {
@@ -49,11 +51,35 @@ class AccountPage extends StatelessWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      state.deleteActivity(activity.id);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Đã xóa bài đăng.')));
+      final error = await state.deleteActivityAsync(activity.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error ?? 'Đã xóa bài đăng.')),
+      );
     }
+  }
+
+  Future<void> _closeActivity(
+    BuildContext context,
+    AppState state,
+    Activity activity,
+  ) async {
+    final error = await state.closeActivityAsync(activity.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? 'Đã đóng bài đăng.')),
+    );
+  }
+
+  Future<void> _openOrganizationForm(
+    BuildContext context,
+    Organization? initial,
+  ) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => OrganizationFormPage(initial: initial),
+      ),
+    );
   }
 
   void _openDetail(BuildContext context, Activity activity) {
@@ -295,6 +321,16 @@ class AccountPage extends StatelessWidget {
                 _AdminPanel(state: state),
                 const SizedBox(height: 20),
               ],
+              if (user.role == UserRole.organization) ...[
+                _OrganizationVerificationCard(
+                  organization: state.myOrganization,
+                  onAction: () => _openOrganizationForm(
+                    context,
+                    state.myOrganization,
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
               if (state.canPost()) ...[
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -340,12 +376,18 @@ class AccountPage extends StatelessWidget {
                         state: state,
                         onView: () => _openDetail(context, activity),
                         onEdit: () => _openEditor(context, initial: activity),
+                        onClose: () => _closeActivity(context, state, activity),
                         onDelete: () => _delete(context, state, activity),
-                        onResubmit: () {
-                          state.submitForReview(activity.id);
+                        onResubmit: () async {
+                          final error = await state.submitForReviewAsync(
+                            activity.id,
+                          );
+                          if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Đã gửi lại bài để kiểm duyệt.'),
+                            SnackBar(
+                              content: Text(
+                                error ?? 'Đã gửi lại bài để kiểm duyệt.',
+                              ),
                             ),
                           );
                         },
@@ -458,91 +500,251 @@ class _AdminPanel extends StatelessWidget {
   );
 }
 
+class _OrganizationVerificationCard extends StatelessWidget {
+  const _OrganizationVerificationCard({
+    required this.organization,
+    required this.onAction,
+  });
+
+  final Organization? organization;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final org = organization;
+    final (badgeLabel, badgeColor, badgeBg, badgeIcon) = org == null
+        ? (
+            'Chưa tạo hồ sơ',
+            const Color(0xFFB26A00),
+            const Color(0xFFFFF3E0),
+            Icons.info_outline,
+          )
+        : switch (org.verificationStatus) {
+            VerificationStatus.verified => (
+              'Đã xác minh',
+              const Color(0xFF2C7A58),
+              kPale,
+              Icons.verified,
+            ),
+            VerificationStatus.pending => (
+              'Đang chờ xác minh',
+              const Color(0xFFB26A00),
+              const Color(0xFFFFF3E0),
+              Icons.hourglass_top,
+            ),
+            VerificationStatus.rejected => (
+              'Bị từ chối',
+              const Color(0xFFB71C1C),
+              const Color(0xFFFFEBEE),
+              Icons.gpp_bad_outlined,
+            ),
+          };
+
+    return Container(
+      key: const Key('account-org-card'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.apartment_outlined, color: kInk, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Hồ sơ tổ chức & Xác minh',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: kInk,
+                  ),
+                ),
+              ),
+              Container(
+                key: Key(
+                  'account-org-status-${org?.verificationStatus.name ?? 'none'}',
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(badgeIcon, size: 13, color: badgeColor),
+                    const SizedBox(width: 4),
+                    Text(
+                      badgeLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: badgeColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (org == null)
+            const Text(
+              'Bạn chưa tạo hồ sơ tổ chức. Hãy tạo hồ sơ và cung cấp thông tin đối chiếu để có thể đăng hoạt động và nhận tích xanh xác minh.',
+              style: TextStyle(fontSize: 12, color: kMute, height: 1.5),
+            )
+          else ...[
+            Text(
+              org.name,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: kInk,
+              ),
+            ),
+            if (org.description.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                org.description,
+                style: const TextStyle(fontSize: 12, color: kMute, height: 1.4),
+              ),
+            ],
+            if (org.contact.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Liên hệ đối chiếu: ${org.contact}',
+                style: const TextStyle(fontSize: 11, color: kInk),
+              ),
+            ],
+          ],
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const Key('account-org-action'),
+            onPressed: onAction,
+            icon: Icon(
+              org == null ? Icons.add_business_outlined : Icons.edit_outlined,
+              size: 16,
+            ),
+            label: Text(
+              org == null
+                  ? 'Tạo hồ sơ tổ chức'
+                  : 'Cập nhật thông tin xác minh',
+            ),
+            style: FilledButton.styleFrom(backgroundColor: kInk),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _MyActivityRow extends StatelessWidget {
   const _MyActivityRow({
     required this.activity,
     required this.state,
     required this.onView,
     required this.onEdit,
+    required this.onClose,
     required this.onDelete,
     required this.onResubmit,
   });
 
   final Activity activity;
   final AppState state;
-  final VoidCallback onView, onEdit, onDelete, onResubmit;
+  final VoidCallback onView, onEdit, onClose, onDelete, onResubmit;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: kLine),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Text(
-                activity.title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: kInk,
+  Widget build(BuildContext context) {
+    final displayStatus = activity.effectiveStatus;
+    final canEdit =
+        state.isAdmin ||
+        activity.status == PostStatus.pending ||
+        activity.status == PostStatus.rejected;
+    final canClose = displayStatus == PostStatus.published;
+    final canDelete = state.canDelete(activity);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  activity.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: kInk,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            StatusChip(status: activity.status),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '${activity.category} · ${activity.city} · ${activity.dateText}',
-          style: const TextStyle(fontSize: 11, color: kMute),
-        ),
-        if (activity.status == PostStatus.rejected &&
-            activity.rejectionReason != null) ...[
-          const SizedBox(height: 6),
+              const SizedBox(width: 8),
+              StatusChip(status: displayStatus),
+            ],
+          ),
+          const SizedBox(height: 4),
           Text(
-            'Lý do: ${activity.rejectionReason}',
-            style: const TextStyle(fontSize: 11, color: Color(0xFFB71C1C)),
+            '${activity.category} · ${activity.city} · ${activity.dateText}',
+            style: const TextStyle(fontSize: 11, color: kMute),
+          ),
+          if (activity.status == PostStatus.rejected &&
+              activity.rejectionReason != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Lý do: ${activity.rejectionReason}',
+              style: const TextStyle(fontSize: 11, color: Color(0xFFB71C1C)),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '${state.likeCount(activity.id)} thích · ${state.voteCount(activity.id)} đề xuất',
+                style: const TextStyle(fontSize: 11, color: kMute),
+              ),
+              const SizedBox(width: 8),
+              TextButton(onPressed: onView, child: const Text('Xem')),
+              if (canEdit)
+                TextButton(onPressed: onEdit, child: const Text('Chỉnh sửa')),
+              if (canClose)
+                TextButton(onPressed: onClose, child: const Text('Đóng bài')),
+              if (activity.status == PostStatus.rejected ||
+                  activity.status == PostStatus.closed)
+                TextButton(
+                  onPressed: onResubmit,
+                  child: const Text('Gửi duyệt lại'),
+                ),
+              if (canDelete)
+                TextButton(
+                  onPressed: onDelete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFB71C1C),
+                  ),
+                  child: const Text('Xóa'),
+                ),
+            ],
           ),
         ],
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              '${state.likeCount(activity.id)} thích · ${state.voteCount(activity.id)} đề xuất',
-              style: const TextStyle(fontSize: 11, color: kMute),
-            ),
-            const SizedBox(width: 8),
-            TextButton(onPressed: onView, child: const Text('Xem')),
-            TextButton(onPressed: onEdit, child: const Text('Chỉnh sửa')),
-            if (activity.status == PostStatus.rejected ||
-                activity.status == PostStatus.closed)
-              TextButton(
-                onPressed: onResubmit,
-                child: const Text('Gửi duyệt lại'),
-              ),
-            TextButton(
-              onPressed: onDelete,
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFFB71C1C),
-              ),
-              child: const Text('Xóa'),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _StatCard extends StatelessWidget {

@@ -187,7 +187,14 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       ),
     );
     if (confirmed == true && mounted) {
-      state.deleteActivity(activity.id);
+      final error = await state.deleteActivityAsync(activity.id);
+      if (!mounted) return;
+      if (error != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error)));
+        return;
+      }
       Navigator.of(context).pop();
     }
   }
@@ -198,10 +205,11 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       builder: (_) => const _RejectDialog(),
     );
     if (reason != null && mounted) {
-      state.rejectActivity(activity.id, reason);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Đã từ chối bài đăng.')));
+      final error = await state.rejectActivityAsync(activity.id, reason);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error ?? 'Đã từ chối bài đăng.')),
+      );
     }
   }
 
@@ -396,11 +404,16 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                               a.status == PostStatus.pending) ...[
                             FilledButton.icon(
                               key: const Key('detail-approve'),
-                              onPressed: () {
-                                state.approveActivity(a.id);
+                              onPressed: () async {
+                                final error = await state.approveActivityAsync(
+                                  a.id,
+                                );
+                                if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Đã duyệt bài đăng.'),
+                                  SnackBar(
+                                    content: Text(
+                                      error ?? 'Đã duyệt bài đăng.',
+                                    ),
                                   ),
                                 );
                               },
@@ -423,17 +436,35 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                           if (a.status == PostStatus.rejected ||
                               a.status == PostStatus.closed)
                             OutlinedButton.icon(
-                              onPressed: () => state.submitForReview(a.id),
+                              onPressed: () async {
+                                final error = await state.submitForReviewAsync(
+                                  a.id,
+                                );
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      error ?? 'Đã gửi duyệt lại bài đăng.',
+                                    ),
+                                  ),
+                                );
+                              },
                               icon: const Icon(Icons.send_outlined, size: 16),
                               label: const Text('Gửi duyệt lại'),
                             ),
-                          if (state.isAdmin && a.status == PostStatus.published)
+                          if ((state.isAdmin || canManage) &&
+                              a.status == PostStatus.published)
                             OutlinedButton.icon(
-                              onPressed: () {
-                                state.closeActivity(a.id);
+                              onPressed: () async {
+                                final error = await state.closeActivityAsync(
+                                  a.id,
+                                );
+                                if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Đã đóng bài đăng.'),
+                                  SnackBar(
+                                    content: Text(
+                                      error ?? 'Đã đóng bài đăng.',
+                                    ),
                                   ),
                                 );
                               },
@@ -444,23 +475,36 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                               (a.status == PostStatus.closed ||
                                   a.status == PostStatus.rejected))
                             OutlinedButton.icon(
-                              onPressed: () => state.reopenActivity(a.id),
+                              onPressed: () async {
+                                final error = await state.reopenActivityAsync(
+                                  a.id,
+                                );
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      error ?? 'Đã công khai lại bài đăng.',
+                                    ),
+                                  ),
+                                );
+                              },
                               icon: const Icon(Icons.public, size: 16),
                               label: const Text('Mở lại'),
                             ),
-                          TextButton.icon(
-                            key: const Key('detail-delete'),
-                            onPressed: () => _delete(state, a),
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              size: 16,
-                              color: Color(0xFFB71C1C),
+                          if (state.canDelete(a))
+                            TextButton.icon(
+                              key: const Key('detail-delete'),
+                              onPressed: () => _delete(state, a),
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                size: 16,
+                                color: Color(0xFFB71C1C),
+                              ),
+                              label: const Text(
+                                'Xóa',
+                                style: TextStyle(color: Color(0xFFB71C1C)),
+                              ),
                             ),
-                            label: const Text(
-                              'Xóa',
-                              style: TextStyle(color: Color(0xFFB71C1C)),
-                            ),
-                          ),
                         ],
                       ),
                     ],
