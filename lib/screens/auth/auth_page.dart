@@ -62,6 +62,7 @@ class _AuthPageState extends State<AuthPage> {
 
   late bool _register = widget.startInRegisterMode;
   bool _obscure = true;
+  bool _submitting = false;
   UserRole _role = UserRole.volunteer;
   String? _error;
 
@@ -74,23 +75,34 @@ class _AuthPageState extends State<AuthPage> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+  Future<void> _submit() async {
+    if (_submitting || !(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     final state = AppScope.of(context);
     final error = _register
-        ? state.register(
+        ? await state.registerAsync(
             name: _name.text,
             email: _email.text,
             password: _password.text,
             role: _role,
             organization: _organization.text,
           )
-        : state.login(email: _email.text, password: _password.text);
+        : await state.loginAsync(email: _email.text, password: _password.text);
+    if (!mounted) return;
     if (error != null) {
-      setState(() => _error = error);
+      setState(() {
+        _submitting = false;
+        _error = error;
+      });
       return;
     }
-    setState(() => _error = null);
+    setState(() {
+      _submitting = false;
+      _error = null;
+    });
     Navigator.of(context).pop(true);
   }
 
@@ -276,12 +288,21 @@ class _AuthPageState extends State<AuthPage> {
                     const SizedBox(height: 16),
                     FilledButton(
                       key: const Key('auth-submit'),
-                      onPressed: _submit,
+                      onPressed: _submitting ? null : _submit,
                       style: FilledButton.styleFrom(
                         backgroundColor: kInk,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: Text(_register ? 'Tạo tài khoản' : 'Đăng nhập'),
+                      child: _submitting
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(_register ? 'Tạo tài khoản' : 'Đăng nhập'),
                     ),
                     const SizedBox(height: 8),
                     TextButton(
@@ -297,7 +318,7 @@ class _AuthPageState extends State<AuthPage> {
                         style: const TextStyle(color: kInk),
                       ),
                     ),
-                    if (!_register) ...[
+                    if (!_register && !AppScope.of(context).isSupabaseMode) ...[
                       const Divider(height: 28, color: kLine),
                       const Text(
                         'Tài khoản demo',

@@ -23,7 +23,12 @@ class SavedPage extends StatelessWidget {
 
   Future<void> _removeSaved(BuildContext context, Activity activity) async {
     if (!await ensureSignedIn(context) || !context.mounted) return;
-    AppScope.of(context).toggleSave(activity.id);
+    final error = await AppScope.of(context).toggleSaveAsync(activity.id);
+    if (error != null && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   @override

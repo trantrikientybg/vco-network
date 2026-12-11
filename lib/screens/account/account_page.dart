@@ -381,8 +381,9 @@ class AccountPage extends StatelessWidget {
                   'Đăng xuất',
                   style: TextStyle(fontSize: 14, color: Color(0xFFB71C1C)),
                 ),
-                onTap: () {
-                  state.logout();
+                onTap: () async {
+                  await state.logoutAsync();
+                  if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Đã đăng xuất.')),
                   );
@@ -734,8 +735,8 @@ class _ProfileDialogState extends State<_ProfileDialog> {
         ),
         FilledButton(
           key: const Key('profile-save'),
-          onPressed: () {
-            widget.state.updateProfile(
+          onPressed: () async {
+            final error = await widget.state.updateProfileAsync(
               name: _name.text.trim().isEmpty
                   ? widget.user.name
                   : _name.text.trim(),
@@ -754,7 +755,13 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                         .toList(growable: false)
                   : null,
             );
+            if (!context.mounted) return;
             Navigator.of(context).pop();
+            if (error != null) {
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(error)));
+            }
           },
           style: FilledButton.styleFrom(backgroundColor: kInk),
           child: const Text('Lưu'),

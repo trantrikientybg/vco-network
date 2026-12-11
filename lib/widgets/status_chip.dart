@@ -8,6 +8,7 @@ Color postStatusColor(PostStatus status) => switch (status) {
   PostStatus.published => const Color(0xFF2C7A58),
   PostStatus.rejected => const Color(0xFFB71C1C),
   PostStatus.closed => kMute,
+  PostStatus.expired => const Color(0xFF6B7280),
 };
 
 Color postStatusBackground(PostStatus status) => switch (status) {
@@ -15,6 +16,7 @@ Color postStatusBackground(PostStatus status) => switch (status) {
   PostStatus.published => kPale,
   PostStatus.rejected => const Color(0xFFFFEBEE),
   PostStatus.closed => const Color(0xFFEEEEEE),
+  PostStatus.expired => const Color(0xFFF3F4F6),
 };
 
 IconData postStatusIcon(PostStatus status) => switch (status) {
@@ -22,6 +24,7 @@ IconData postStatusIcon(PostStatus status) => switch (status) {
   PostStatus.published => Icons.public,
   PostStatus.rejected => Icons.block,
   PostStatus.closed => Icons.lock_outline,
+  PostStatus.expired => Icons.event_busy_outlined,
 };
 
 class StatusChip extends StatelessWidget {

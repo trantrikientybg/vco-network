@@ -8,8 +8,13 @@ import 'package:vco_network/screens/auth/auth_page.dart';
 
 // ---------- Home Page ----------
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, required this.onNavigateTab});
+  const HomePage({
+    super.key,
+    required this.onNavigateTab,
+    this.onSearchActivities,
+  });
   final ValueChanged<int> onNavigateTab;
+  final void Function({String? query, String? location})? onSearchActivities;
 
   Future<void> _openPostEditor(BuildContext context) async {
     if (!await ensurePermission(context, canPost: true) || !context.mounted) {
@@ -94,7 +99,15 @@ class HomePage extends StatelessWidget {
                       style: const TextStyle(fontSize: 15, color: kMute),
                     ),
                     const SizedBox(height: 24),
-                    SearchCard(onSearch: () => onNavigateTab(1)),
+                    SearchCard(
+                      onSearch: (query, location) {
+                        if (onSearchActivities != null) {
+                          onSearchActivities!(query: query, location: location);
+                        } else {
+                          onNavigateTab(1);
+                        }
+                      },
+                    ),
                     const SizedBox(height: 24),
                     if (wide)
                       Row(
@@ -135,7 +148,7 @@ class HomePage extends StatelessWidget {
 
 class SearchCard extends StatefulWidget {
   const SearchCard({super.key, required this.onSearch});
-  final VoidCallback onSearch;
+  final void Function(String query, String location) onSearch;
 
   @override
   State<SearchCard> createState() => _SearchCardState();
@@ -144,7 +157,6 @@ class SearchCard extends StatefulWidget {
 class _SearchCardState extends State<SearchCard> {
   final _q = TextEditingController();
   String _city = 'Tất cả địa điểm';
-  static const _cities = ['Tất cả địa điểm', 'Hà Nội', 'TP. Hồ Chí Minh'];
 
   @override
   void dispose() {
@@ -152,12 +164,29 @@ class _SearchCardState extends State<SearchCard> {
     super.dispose();
   }
 
+  void _triggerSearch() {
+    final loc = _city == 'Tất cả địa điểm' ? 'Tất cả' : _city;
+    widget.onSearch(_q.text.trim(), loc);
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= kWide;
+    final state = AppScope.of(context);
+    final dynamicLocations = state.availableLocations
+        .where((l) => l != 'Tất cả')
+        .toList();
+    final cities = [
+      'Tất cả địa điểm',
+      if (dynamicLocations.isEmpty) ...['Hà Nội', 'TP. Hồ Chí Minh'],
+      ...dynamicLocations,
+    ];
+    final selectedCity = cities.contains(_city) ? _city : 'Tất cả địa điểm';
+
     final field = TextField(
+      key: const Key('home-search-input'),
       controller: _q,
-      onSubmitted: (_) => widget.onSearch(),
+      onSubmitted: (_) => _triggerSearch(),
       decoration: const InputDecoration(
         hintText: 'Bạn muốn tham gia hoạt động gì?',
         prefixIcon: Icon(Icons.search),
@@ -171,10 +200,11 @@ class _SearchCardState extends State<SearchCard> {
         Image.asset('assets/Image/pin.png', height: 18),
         const SizedBox(width: 6),
         DropdownButton<String>(
-          value: _city,
+          key: const Key('home-location-dropdown'),
+          value: selectedCity,
           underline: const SizedBox(),
           items: [
-            for (final c in _cities)
+            for (final c in cities)
               DropdownMenuItem(
                 value: c,
                 child: Text(c, style: const TextStyle(fontSize: 13)),
@@ -190,7 +220,8 @@ class _SearchCardState extends State<SearchCard> {
     );
 
     final button = FilledButton(
-      onPressed: widget.onSearch,
+      key: const Key('home-search-submit'),
+      onPressed: _triggerSearch,
       style: FilledButton.styleFrom(
         backgroundColor: kMint,
         foregroundColor: kInk,

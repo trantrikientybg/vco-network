@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/models/organization.dart';
 import 'package:vco_network/screens/activity/activity_detail_page.dart';
 import 'package:vco_network/screens/home/explore_page.dart';
 
@@ -47,6 +48,94 @@ void main() {
         filterActivities(mockActivities, query: 'xyz-không-tồn-tại'),
         isEmpty,
       );
+    });
+
+    test('lọc kết hợp theo địa điểm và thời gian', () {
+      final ref = DateTime(2027, 6, 16, 10, 0); // Thứ Tư 16/06/2027
+      final hanoi = filterActivities(mockActivities, location: 'Hà Nội');
+      expect(hanoi.every((a) => a.location == 'Hà Nội'), isTrue);
+
+      final sampleWithWeekdayAndPast = [
+        ...mockActivities,
+        Activity(
+          id: 'weekday-1',
+          title: 'Sự kiện Thứ Sáu',
+          category: 'Cộng đồng',
+          location: 'Hà Nội',
+          startTime: DateTime(2027, 6, 18, 9, 0), // Thứ Sáu
+          endTime: DateTime(2027, 6, 18, 12, 0),
+          dateText: 'Thứ Sáu, 18/06',
+          slots: 10,
+          description: 'Mô tả',
+        ),
+        Activity(
+          id: 'past-weekend',
+          title: 'Sự kiện Thứ Bảy đã qua',
+          category: 'Cộng đồng',
+          location: 'Hà Nội',
+          startTime: DateTime(2027, 6, 12, 9, 0), // Thứ Bảy tuần trước
+          endTime: DateTime(2027, 6, 12, 12, 0),
+          dateText: 'Thứ Bảy, 12/06',
+          slots: 10,
+          description: 'Mô tả',
+        ),
+      ];
+
+      final weekend = filterActivities(
+        sampleWithWeekdayAndPast,
+        timeFilter: TimeFilter.weekend,
+        now: ref,
+      );
+      // Lấy mọi sự kiện Thứ Bảy / Chủ Nhật sắp tới (19/06, 20/06, 27/06...)
+      expect(weekend.map((a) => a.id), containsAll(['a1', 'a2', 'a3']));
+      expect(weekend.map((a) => a.id), isNot(contains('weekday-1')));
+      expect(weekend.map((a) => a.id), isNot(contains('past-weekend')));
+
+      final next7 = filterActivities(
+        mockActivities,
+        location: 'Hà Nội',
+        timeFilter: TimeFilter.next7Days,
+        now: ref,
+      );
+      expect(next7.map((a) => a.id), equals(['a2']));
+
+      final thisMonth = filterActivities(
+        mockActivities,
+        timeFilter: TimeFilter.thisMonth,
+        now: ref,
+      );
+      expect(thisMonth.map((a) => a.id), containsAll(['a1', 'a2', 'a3']));
+      expect(thisMonth.map((a) => a.id), isNot(contains('a4')));
+    });
+
+    test('effectiveStatus chuyển sang expired khi quá endTime và parse fromJson', () {
+      final parsed = Activity.fromJson({
+        'id': 'opp-1',
+        'organization_id': 'org-1',
+        'owner_id': 'u-1',
+        'title': 'Sự kiện đã qua',
+        'description': 'Mô tả',
+        'location': 'Hà Nội',
+        'start_time': '2020-01-01T08:00:00Z',
+        'end_time': '2020-01-01T12:00:00Z',
+        'date_text': '01/01/2020',
+        'category': 'Cộng đồng',
+        'registration_url': 'https://example.com',
+        'slots': 10,
+        'skills': ['Giao tiếp'],
+        'status': 'published',
+        'organizations': {
+          'id': 'org-1',
+          'name': 'Tổ chức mẫu',
+          'description': 'Giới thiệu',
+          'contact': 'contact@example.com',
+          'verification_status': 'verified',
+        },
+      });
+      expect(parsed.organization?.verificationStatus, VerificationStatus.verified);
+      expect(parsed.org, 'Tổ chức mẫu');
+      expect(parsed.verified, isTrue);
+      expect(parsed.effectiveStatus, PostStatus.expired);
     });
   });
 
@@ -168,6 +257,22 @@ void main() {
       await tester.pumpWidget(_app(const ActivityDetailPage(id: 'zzz')));
       await tester.pumpAndSettle();
       expect(find.text('Không tìm thấy hoạt động.'), findsOneWidget);
+    });
+
+    testWidgets('bấm tên tổ chức mở trang Hồ sơ tổ chức', (tester) async {
+      await tester.pumpWidget(_app(const ActivityDetailPage(id: 'a1')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('detail-org')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sài Gòn Xanh'), findsWidgets);
+      expect(
+        find.byKey(const Key('org-verification-verified')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('org@vc.vn'), findsOneWidget);
+      expect(find.text('Một buổi sáng, một bờ sông xanh'), findsOneWidget);
     });
   });
 }
