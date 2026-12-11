@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/core/utils/content_filter.dart';
 import 'package:vco_network/models/activity.dart';
 import 'package:vco_network/models/organization.dart';
 import 'package:vco_network/screens/activity/activity_detail_page.dart';
@@ -922,6 +923,14 @@ class _RejectDialogState extends State<_RejectDialog> {
             setState(() => _error = 'Vui lòng nhập lý do ít nhất 5 ký tự.');
             return;
           }
+          final profanity = ContentFilter.validate(
+            value,
+            fieldLabel: 'Lý do từ chối',
+          );
+          if (profanity != null) {
+            setState(() => _error = profanity);
+            return;
+          }
           Navigator.of(context).pop(value);
         },
         style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB71C1C)),
@@ -1426,6 +1435,11 @@ class _AddMemberDialogState extends State<_AddMemberDialog> {
           final name = _name.text.trim();
           if (name.isEmpty) {
             setState(() => _error = 'Vui lòng nhập họ tên.');
+            return;
+          }
+          final profanity = ContentFilter.validate(name, fieldLabel: 'Họ tên');
+          if (profanity != null) {
+            setState(() => _error = profanity);
             return;
           }
           Navigator.of(

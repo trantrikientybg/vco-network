@@ -9,6 +9,7 @@ import 'package:vco_network/screens/activity/post_editor_page.dart';
 import 'package:vco_network/screens/activity/saved_page.dart';
 import 'package:vco_network/screens/admin/admin_page.dart';
 import 'package:vco_network/screens/auth/auth_page.dart';
+import 'package:vco_network/screens/team/team_page.dart';
 
 /// Mở một trang qua Navigator để kiểm tra luồng điều hướng thật.
 Widget _pusher(AppState state, Widget page) => AppScope(
@@ -340,6 +341,95 @@ void main() {
         state.myOrganization?.verificationStatus,
         VerificationStatus.pending,
       );
+    });
+  });
+
+  group('Đội của bạn (widget)', () {
+    testWidgets('user chưa có đội thấy 2 lựa chọn và tạo được đội mới', (
+      tester,
+    ) async {
+      final state = AppState.seeded();
+      state.register(
+        name: 'Người Lập Đội',
+        email: 'leadernew@vc.vn',
+        password: '123456',
+        role: UserRole.volunteer,
+      );
+
+      await tester.pumpWidget(_direct(state, const TeamPage()));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('team-onboarding-card')), findsOneWidget);
+      await tester.tap(find.text('Tạo đội ngay'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('team-form-name')),
+        'Đội Xanh Hà Nội',
+      );
+      await tester.enterText(
+        find.byKey(const Key('team-form-university')),
+        'Đại học Bách khoa Hà Nội',
+      );
+      await tester.tap(find.byKey(const Key('team-form-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Đội Xanh Hà Nội'), findsOneWidget);
+      expect(find.byKey(const Key('team-invite-code')), findsOneWidget);
+      expect(find.text('1 người'), findsOneWidget);
+    });
+
+    testWidgets('trưởng nhóm thấy Dự định, Đề xuất kèm bóng đèn và chốt dự định', (
+      tester,
+    ) async {
+      final state = AppState.seeded();
+      state.login(email: 'volunteer@vc.vn', password: '123456');
+
+      await tester.pumpWidget(_direct(state, const TeamPage()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('VITS - ĐHBKHN'), findsOneWidget);
+      expect(find.text('2 người'), findsOneWidget);
+      expect(find.byKey(const Key('team-vote-badge-a2')), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('add-plan-a2')));
+      await tester.tap(find.byKey(const Key('add-plan-a2')));
+      await tester.pumpAndSettle();
+
+      expect(state.isTeamPlan('a2'), isTrue);
+      expect(find.byKey(const Key('team-vote-badge-a2')), findsNothing);
+    });
+
+    testWidgets('chặn tạo đội và báo lỗi đỏ * khi tên/mô tả chứa từ tục tĩu', (
+      tester,
+    ) async {
+      final state = AppState.seeded();
+      state.register(
+        name: 'Sinh viên A',
+        email: 'sva@vc.vn',
+        password: '123456',
+        role: UserRole.volunteer,
+      );
+
+      await tester.pumpWidget(_direct(state, const TeamPage()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tạo đội ngay'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('team-form-name')),
+        'Đội chó rách',
+      );
+      await tester.enterText(
+        find.byKey(const Key('team-form-description')),
+        'Mục tiêu súc vật',
+      );
+      await tester.tap(find.byKey(const Key('team-form-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('thuần phong mỹ tục'), findsWidgets);
+      expect(state.myTeam, isNull);
     });
   });
 }

@@ -168,11 +168,16 @@ void main() {
       expect(find.text('Một buổi sáng, một bờ sông xanh'), findsNothing);
     });
 
-    testWidgets('bấm Xem chi tiết mở trang bài đăng', (tester) async {
+    testWidgets('bấm bất kỳ đâu trên thẻ mở trang chi tiết và hiển thị registered/slots gọn', (
+      tester,
+    ) async {
       await tester.pumpWidget(_app(const ExplorePage()));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('detail-a1')));
-      await tester.tap(find.byKey(const Key('detail-a1')));
+
+      expect(find.text('18/40'), findsOneWidget);
+      expect(find.text('40 chỗ'), findsNothing);
+
+      await tester.tap(find.text('Một buổi sáng, một bờ sông xanh'));
       await tester.pumpAndSettle();
       expect(find.text('Đã thích'), findsOneWidget);
       expect(find.text('Đề xuất'), findsOneWidget);

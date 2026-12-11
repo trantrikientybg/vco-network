@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/core/utils/content_filter.dart';
 import 'package:vco_network/models/organization.dart';
 
 /// Biểu mẫu tạo mới hoặc cập nhật Hồ sơ tổ chức & thông tin đối chiếu xác minh.
@@ -116,6 +117,7 @@ class _OrganizationFormPageState extends State<OrganizationFormPage> {
             constraints: const BoxConstraints(maxWidth: 720),
             child: Form(
               key: _formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -152,10 +154,21 @@ class _OrganizationFormPageState extends State<OrganizationFormPage> {
                       labelText: 'Tên tổ chức / CLB *',
                       prefixIcon: Icon(Icons.apartment_outlined),
                       border: OutlineInputBorder(),
+                      errorMaxLines: 2,
+                      errorStyle: TextStyle(
+                        color: Color(0xFFB71C1C),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    validator: (v) => (v ?? '').trim().length < 2
-                        ? 'Vui lòng nhập tên tổ chức / CLB.'
-                        : null,
+                    validator: (v) {
+                      if ((v ?? '').trim().length < 2) {
+                        return 'Vui lòng nhập tên tổ chức / CLB.';
+                      }
+                      return ContentFilter.validate(
+                        v,
+                        fieldLabel: 'Tên tổ chức',
+                      );
+                    },
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
@@ -167,10 +180,21 @@ class _OrganizationFormPageState extends State<OrganizationFormPage> {
                       labelText: 'Mô tả ngắn về tổ chức và lĩnh vực hoạt động *',
                       alignLabelWithHint: true,
                       border: OutlineInputBorder(),
+                      errorMaxLines: 2,
+                      errorStyle: TextStyle(
+                        color: Color(0xFFB71C1C),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    validator: (v) => (v ?? '').trim().length < 10
-                        ? 'Vui lòng nhập mô tả ít nhất 10 ký tự.'
-                        : null,
+                    validator: (v) {
+                      if ((v ?? '').trim().length < 10) {
+                        return 'Vui lòng nhập mô tả ít nhất 10 ký tự.';
+                      }
+                      return ContentFilter.validate(
+                        v,
+                        fieldLabel: 'Mô tả tổ chức',
+                      );
+                    },
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
@@ -184,10 +208,21 @@ class _OrganizationFormPageState extends State<OrganizationFormPage> {
                           'Ghi rõ Email chính thức, Link Fanpage Facebook/Website và SĐT/Zalo người đại diện để Admin đối chiếu',
                       alignLabelWithHint: true,
                       border: OutlineInputBorder(),
+                      errorMaxLines: 2,
+                      errorStyle: TextStyle(
+                        color: Color(0xFFB71C1C),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    validator: (v) => (v ?? '').trim().length < 6
-                        ? 'Vui lòng nhập đầy đủ thông tin liên hệ để Admin đối chiếu.'
-                        : null,
+                    validator: (v) {
+                      if ((v ?? '').trim().length < 6) {
+                        return 'Vui lòng nhập đầy đủ thông tin liên hệ để Admin đối chiếu.';
+                      }
+                      return ContentFilter.validate(
+                        v,
+                        fieldLabel: 'Thông tin liên hệ',
+                      );
+                    },
                   ),
                   const SizedBox(height: 22),
                   Row(

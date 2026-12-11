@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/core/utils/content_filter.dart';
 import 'package:vco_network/models/activity.dart';
 import 'package:vco_network/screens/activity/post_editor_page.dart';
 import 'package:vco_network/screens/auth/auth_page.dart';
@@ -16,8 +17,9 @@ import 'package:vco_network/widgets/status_chip.dart';
 // ---------- Activity Page ----------
 
 class ActivityDetailPage extends StatefulWidget {
-  const ActivityDetailPage({super.key, required this.id});
+  const ActivityDetailPage({super.key, required this.id, this.onNavigateTab});
   final String id;
+  final ValueChanged<int>? onNavigateTab;
   @override
   State<ActivityDetailPage> createState() => _ActivityDetailPageState();
 }
@@ -25,12 +27,52 @@ class ActivityDetailPage extends StatefulWidget {
 class _ActivityDetailPageState extends State<ActivityDetailPage> {
   Future<void> _toggleLike(AppState state) async {
     if (!await ensureSignedIn(context) || !mounted) return;
-    state.toggleLike(widget.id);
+    final error = await state.toggleLikeAsync(widget.id);
+    if (error != null && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   Future<void> _toggleVote(AppState state) async {
     if (!await ensureSignedIn(context) || !mounted) return;
-    state.toggleVote(widget.id);
+    final error = await state.toggleTeamVoteAsync(widget.id);
+    if (error != null && mounted) {
+      final isNoTeam = error == kNeedTeamToVoteMessage;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error),
+          action: isNoTeam && widget.onNavigateTab != null
+              ? SnackBarAction(
+                  label: 'Đội của bạn',
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onNavigateTab!(2);
+                  },
+                )
+              : null,
+        ),
+      );
+    }
+  }
+
+  Future<void> _toggleTeamPlan(AppState state, Activity activity) async {
+    final alreadyPlanned = state.isTeamPlan(activity.id);
+    final error = alreadyPlanned
+        ? await state.removeTeamPlanAsync(activity.id)
+        : await state.addTeamPlanAsync(activity.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error ??
+              (alreadyPlanned
+                  ? 'Đã bỏ hoạt động khỏi mục Dự định của đội.'
+                  : 'Đã chốt hoạt động vào mục Dự định của đội.'),
+        ),
+      ),
+    );
   }
 
   Future<void> _toggleSave(AppState state) async {
@@ -318,6 +360,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                           label: 'Đã thích',
                           active: state.isLiked(a.id),
                           count: state.likeCount(a.id),
+                          showCount: true,
                           offIcon: 'assets/Image/like.png',
                           onIcon: 'assets/Image/like_on.png',
                           onTap: () => _toggleLike(state),
@@ -326,11 +369,32 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                           key: const Key('recommend'),
                           label: 'Đề xuất',
                           active: state.isVoted(a.id),
-                          count: state.voteCount(a.id),
+                          showCount: false,
                           offIcon: 'assets/Image/bulb.png',
                           onIcon: 'assets/Image/bulb_on.png',
                           onTap: () => _toggleVote(state),
                         ),
+                        if (state.isMyTeamLeader)
+                          OutlinedButton.icon(
+                            key: const Key('detail-team-plan'),
+                            onPressed: () => _toggleTeamPlan(state, a),
+                            icon: Icon(
+                              state.isTeamPlan(a.id)
+                                  ? Icons.event_busy_outlined
+                                  : Icons.event_available_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              state.isTeamPlan(a.id)
+                                  ? 'Bỏ dự định đội'
+                                  : 'Chốt dự định cho đội',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: kInk,
+                              side: const BorderSide(color: kInk),
+                            ),
+                          ),
                         TextButton.icon(
                           key: const Key('report'),
                           onPressed: () => _report(state, a),
@@ -577,48 +641,55 @@ class ReactionButton extends StatelessWidget {
     required this.onIcon,
     required this.onTap,
     this.count = 0,
+    this.showCount = true,
   });
   final String label, offIcon, onIcon;
   final bool active;
   final int count;
+  final bool showCount;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
-    borderRadius: BorderRadius.circular(8),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Image.asset(active ? onIcon : offIcon, height: 24),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              color: active ? kInk : kMute,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: active ? kInk : kPale,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              '$count',
+    borderRadius: BorderRadius.circular(10),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(active ? onIcon : offIcon, height: 24),
+            const SizedBox(width: 6),
+            Text(
+              label,
               style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: active ? Colors.white : kInk,
+                fontSize: 13,
+                color: active ? kInk : kMute,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w400,
               ),
             ),
-          ),
-        ],
+            if (showCount) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: active ? kInk : kPale,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: active ? Colors.white : kInk,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     ),
   );
@@ -662,6 +733,11 @@ class _ReportDialogState extends State<_ReportDialog> {
             labelText: 'Lý do báo cáo *',
             border: const OutlineInputBorder(),
             errorText: _error,
+            errorMaxLines: 2,
+            errorStyle: const TextStyle(
+              color: Color(0xFFB71C1C),
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],
@@ -677,6 +753,14 @@ class _ReportDialogState extends State<_ReportDialog> {
           final value = _reason.text.trim();
           if (value.length < 5) {
             setState(() => _error = 'Vui lòng mô tả ít nhất 5 ký tự.');
+            return;
+          }
+          final profanity = ContentFilter.validate(
+            value,
+            fieldLabel: 'Lý do báo cáo',
+          );
+          if (profanity != null) {
+            setState(() => _error = profanity);
             return;
           }
           Navigator.of(context).pop(value);
@@ -726,6 +810,11 @@ class _RejectDialogState extends State<_RejectDialog> {
             labelText: 'Lý do cụ thể *',
             border: const OutlineInputBorder(),
             errorText: _error,
+            errorMaxLines: 2,
+            errorStyle: const TextStyle(
+              color: Color(0xFFB71C1C),
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],
@@ -741,6 +830,14 @@ class _RejectDialogState extends State<_RejectDialog> {
           final value = _reason.text.trim();
           if (value.length < 5) {
             setState(() => _error = 'Vui lòng nhập lý do ít nhất 5 ký tự.');
+            return;
+          }
+          final profanity = ContentFilter.validate(
+            value,
+            fieldLabel: 'Lý do từ chối',
+          );
+          if (profanity != null) {
+            setState(() => _error = profanity);
             return;
           }
           Navigator.of(context).pop(value);
