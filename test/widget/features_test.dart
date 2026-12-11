@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/models/organization.dart';
 import 'package:vco_network/screens/account/account_page.dart';
 import 'package:vco_network/screens/activity/post_editor_page.dart';
 import 'package:vco_network/screens/activity/saved_page.dart';
@@ -227,7 +228,9 @@ void main() {
       expect(state.openReportCount, 1);
     });
 
-    testWidgets('xác minh tổ chức bằng công tắc', (tester) async {
+    testWidgets('xác minh tổ chức 3 trạng thái (pending/verified/rejected)', (
+      tester,
+    ) async {
       final state = AppState.seeded();
       state.login(email: 'admin@vc.vn', password: '123456');
 
@@ -235,11 +238,17 @@ void main() {
       await tester.tap(find.byKey(const Key('open-page')));
       await tester.pumpAndSettle();
 
-      final toggle = find.byKey(const Key('verify-Sài Gòn Xanh'));
-      await tester.ensureVisible(toggle);
-      await tester.tap(toggle);
+      final rejectBtn = find.byKey(const Key('verify-rejected-Sài Gòn Xanh'));
+      await tester.ensureVisible(rejectBtn);
+      await tester.tap(rejectBtn);
       await tester.pumpAndSettle();
       expect(state.isOrganizationVerified('Sài Gòn Xanh'), isFalse);
+      expect(
+        state.organizationList
+            .firstWhere((o) => o.name == 'Sài Gòn Xanh')
+            .verificationStatus,
+        VerificationStatus.rejected,
+      );
     });
 
     testWidgets('thêm thành viên đội vận hành', (tester) async {
@@ -292,6 +301,45 @@ void main() {
 
       expect(find.text('Một buổi sáng, một bờ sông xanh'), findsOneWidget);
       expect(find.text('Đã lưu (1)'), findsOneWidget);
+    });
+
+    testWidgets('tài khoản tổ chức mới tạo được hồ sơ tổ chức ở trạng thái chờ xác minh', (
+      tester,
+    ) async {
+      final state = AppState.seeded();
+      state.register(
+        name: 'Tổ chức mới',
+        email: 'neworg@vc.vn',
+        password: '123456',
+        role: UserRole.organization,
+        organization: 'CLB Ánh Dương',
+      );
+
+      await tester.pumpWidget(_direct(state, const AccountPage()));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('account-org-card')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('account-org-action')));
+      await tester.tap(find.byKey(const Key('account-org-action')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('org-form-description')),
+        'Tổ chức thiện nguyện hỗ trợ trẻ em vùng cao và bảo vệ môi trường.',
+      );
+      await tester.enterText(
+        find.byKey(const Key('org-form-contact')),
+        'Email: neworg@vc.vn | Fanpage: fb.com/anhduong | SĐT: 0901234567',
+      );
+      await tester.tap(find.byKey(const Key('org-form-submit')));
+      await tester.pumpAndSettle();
+
+      expect(state.myOrganization, isNotNull);
+      expect(state.myOrganization?.name, 'CLB Ánh Dương');
+      expect(
+        state.myOrganization?.verificationStatus,
+        VerificationStatus.pending,
+      );
     });
   });
 }

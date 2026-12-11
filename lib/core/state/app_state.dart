@@ -119,6 +119,20 @@ extension ReportStatusX on ReportStatus {
     ReportStatus.resolved => 'Đã xử lý',
     ReportStatus.dismissed => 'Đã bỏ qua',
   };
+
+  String get dbValue => name;
+}
+
+ReportStatus reportStatusFromString(String? value) {
+  switch (value?.toLowerCase().trim()) {
+    case 'resolved':
+      return ReportStatus.resolved;
+    case 'dismissed':
+      return ReportStatus.dismissed;
+    case 'open':
+    default:
+      return ReportStatus.open;
+  }
 }
 
 class Report {
@@ -130,13 +144,36 @@ class Report {
     required this.reason,
     required this.createdAt,
     this.status = ReportStatus.open,
+    this.activityTitle,
   });
 
   final String id, activityId, reporterId, reporterName, reason;
   final DateTime createdAt;
   final ReportStatus status;
+  final String? activityTitle;
 
-  Report copyWith({ReportStatus? status}) => Report(
+  factory Report.fromJson(Map<String, dynamic> json) {
+    String? title;
+    final opp = json['opportunities'];
+    if (opp is Map && opp['title'] != null) {
+      title = opp['title'].toString();
+    }
+    return Report(
+      id: (json['id'] ?? '').toString(),
+      activityId: (json['opportunity_id'] ?? '').toString(),
+      reporterId: (json['reporter_id'] ?? '').toString(),
+      reporterName: (json['reporter_name'] ?? 'Người dùng').toString(),
+      reason: (json['reason'] ?? '').toString(),
+      status: reportStatusFromString(json['status']?.toString()),
+      createdAt: json['created_at'] != null
+          ? (DateTime.tryParse(json['created_at'].toString())?.toLocal() ??
+                DateTime.now())
+          : DateTime.now(),
+      activityTitle: title,
+    );
+  }
+
+  Report copyWith({ReportStatus? status, String? activityTitle}) => Report(
     id: id,
     activityId: activityId,
     reporterId: reporterId,
@@ -144,6 +181,7 @@ class Report {
     reason: reason,
     createdAt: createdAt,
     status: status ?? this.status,
+    activityTitle: activityTitle ?? this.activityTitle,
   );
 }
 
@@ -230,7 +268,7 @@ const demoUsers = <AppUser>[
 /// Kho trạng thái dùng chung cho toàn ứng dụng.
 ///
 /// Hỗ trợ 2 chế độ:
-/// - `AppState.supabase()`: kết nối Supabase thật (Auth, Opportunities, Saved, Reports, Organizations).
+/// - `AppState.supabase()`: kết nối Supabase thật (Luồng A & Luồng B).
 /// - `AppState.seeded()`: dữ liệu mẫu offline phục vụ unit/widget test.
 class AppState extends ChangeNotifier {
   AppState._({
@@ -263,6 +301,7 @@ class AppState extends ChangeNotifier {
     final state = AppState._(useSupabase: false);
     state._categories.addAll(kCategories);
     state._users.addAll(demoUsers);
+    state._organizationList.addAll(mockOrganizations);
     state._activities.addAll(mockActivities);
     state._teamMembers.addAll(const [
       TeamMember(
@@ -313,8 +352,11 @@ class AppState extends ChangeNotifier {
         createdAt: DateTime(2026, 6, 9, 15, 10),
       ),
     ]);
+    for (final org in state._organizationList) {
+      state._orgVerification[org.name] = org.isVerified;
+    }
     for (final name in state.organizations) {
-      state._orgVerification[name] = true;
+      state._orgVerification.putIfAbsent(name, () => true);
     }
     return state;
   }
@@ -327,6 +369,7 @@ class AppState extends ChangeNotifier {
 
   final List<String> _categories = [];
   final List<AppUser> _users = [];
+  final List<Organization> _organizationList = [];
   final List<Activity> _activities = [];
   final Map<String, Set<String>> _likes = {};
   final Map<String, Set<String>> _votes = {};
@@ -337,9 +380,11 @@ class AppState extends ChangeNotifier {
   final Map<String, bool> _orgVerification = {};
 
   AppUser? _currentUser;
+  Organization? _myOrganization;
   bool _isLoading = false;
   String? _errorMessage;
   int _activitySeq = 100;
+  int _orgSeq = 100;
   int _reportSeq = 100;
   int _memberSeq = 100;
   int _userSeq = 100;
@@ -352,6 +397,23 @@ class AppState extends ChangeNotifier {
   bool get isLoggedIn => _currentUser != null;
   bool get isAdmin => _currentUser?.role == UserRole.admin;
   List<AppUser> get users => List.unmodifiable(_users);
+
+  List<Organization> get organizationList =>
+      List.unmodifiable(_organizationList);
+
+  /// Tổ chức thuộc sở hữu của user hiện tại (nếu có).
+  Organization? get myOrganization {
+    final user = _currentUser;
+    if (user == null) return null;
+    if (_useSupabase) return _myOrganization;
+    for (final org in _organizationList) {
+      if (org.ownerId == user.id ||
+          (user.organization != null && org.name == user.organization)) {
+        return org;
+      }
+    }
+    return null;
+  }
 
   List<String> get categories => List.unmodifiable(_categories);
 
@@ -389,7 +451,9 @@ class AppState extends ChangeNotifier {
       (event) async {
         if (event.event == sb.AuthChangeEvent.signedOut) {
           _currentUser = null;
+          _myOrganization = null;
           _reportedIds.clear();
+          _reports.clear();
           notifyListeners();
           return;
         }
@@ -397,8 +461,7 @@ class AppState extends ChangeNotifier {
             event.event == sb.AuthChangeEvent.tokenRefreshed ||
             event.event == sb.AuthChangeEvent.userUpdated) {
           await _syncCurrentUserFromSupabase();
-          await _loadUserScopedData();
-          notifyListeners();
+          await refresh();
         }
       },
       onError: (_) {
@@ -410,7 +473,8 @@ class AppState extends ChangeNotifier {
   /// Khởi tạo dữ liệu thật từ Supabase khi mở app.
   Future<void> initialize() => refresh();
 
-  /// Tải lại toàn bộ dữ liệu từ Supabase (session, categories, opportunities, saved).
+  /// Tải lại toàn bộ dữ liệu từ Supabase (session, categories, organizations,
+  /// opportunities, saved, và reports nếu là admin).
   Future<void> refresh() async {
     if (!_useSupabase) return;
     _isLoading = true;
@@ -421,9 +485,11 @@ class AppState extends ChangeNotifier {
       await _syncCurrentUserFromSupabase();
 
       final oppService = _opportunityService!;
+      final orgService = _organizationService!;
       final results = await Future.wait<Object?>([
         oppService.fetchCategories(),
         oppService.fetchOpportunities(),
+        orgService.getAllOrganizations(),
       ]);
 
       final fetchedCategories = results[0] as List<String>;
@@ -441,9 +507,18 @@ class AppState extends ChangeNotifier {
         ..clear()
         ..addAll(fetchedOpportunities);
 
+      final fetchedOrgs = results[2] as List<Organization>;
+      _organizationList
+        ..clear()
+        ..addAll(fetchedOrgs);
+
+      _orgVerification.clear();
+      for (final org in _organizationList) {
+        _orgVerification[org.name] = org.isVerified;
+      }
       for (final a in _activities) {
         if (a.org.isNotEmpty) {
-          _orgVerification[a.org] = a.verified;
+          _orgVerification.putIfAbsent(a.org, () => a.verified);
         }
       }
 
@@ -471,6 +546,7 @@ class AppState extends ChangeNotifier {
     if (!_useSupabase || auth == null) return;
     if (auth.currentAuthUser == null) {
       _currentUser = null;
+      _myOrganization = null;
       return;
     }
     try {
@@ -494,21 +570,60 @@ class AppState extends ChangeNotifier {
   Future<void> _loadUserScopedData() async {
     final user = _currentUser;
     final oppService = _opportunityService;
+    final orgService = _organizationService;
     if (!_useSupabase || user == null || oppService == null) return;
+
     try {
       final savedIds = await oppService.fetchSavedOpportunityIds(user.id);
       _saved[user.id] = savedIds;
-    } catch (_) {
-      // Giữ trạng thái lưu hiện tại nếu lỗi mạng tạm thời.
-    }
+    } catch (_) {}
+
     try {
       final reportedIds = await oppService.fetchReportedOpportunityIds(user.id);
       _reportedIds
         ..clear()
         ..addAll(reportedIds);
-    } catch (_) {
-      // RLS có thể giới hạn SELECT reports tùy cấu hình; không chặn luồng chính.
+    } catch (_) {}
+
+    if (orgService != null) {
+      try {
+        _myOrganization = await orgService.getMyOrganization(user.id);
+        if (_myOrganization != null &&
+            _currentUser?.organization != _myOrganization!.name) {
+          _currentUser = _currentUser?.copyWith(
+            organization: _myOrganization!.name,
+          );
+        }
+      } catch (_) {}
     }
+
+    if (isAdmin) {
+      try {
+        final rawReports = await oppService.getAllReports();
+        _reports
+          ..clear()
+          ..addAll(rawReports.map(Report.fromJson));
+      } catch (e) {
+        debugPrint('Fetch admin reports error: $e');
+      }
+    }
+  }
+
+  String _formatDbError(Object error, String fallback) {
+    if (error is sb.PostgrestException) {
+      debugPrint('Supabase PostgrestException (${error.code}): ${error.message}');
+      if (error.code == '42501') {
+        return 'Bạn không có quyền thực hiện thao tác này (RLS).';
+      }
+      if (error.code == '23505') {
+        return 'Dữ liệu bị trùng lặp. Vui lòng kiểm tra lại.';
+      }
+      if (error.code == '23503') {
+        return 'Dữ liệu liên kết không hợp lệ (tổ chức hoặc danh mục không tồn tại).';
+      }
+      if (error.message.isNotEmpty) return error.message;
+    }
+    return fallback;
   }
 
   Activity? activityById(String id) {
@@ -523,9 +638,17 @@ class AppState extends ChangeNotifier {
     if (user == null) return false;
     if (user.role == UserRole.admin) return true;
     if (activity.ownerId == user.id) return true;
+    final myOrg = myOrganization;
+    if (myOrg != null && activity.organizationId == myOrg.id) return true;
     return user.role == UserRole.organization &&
         user.organization != null &&
         user.organization == activity.org;
+  }
+
+  /// Quyền xóa bài tuân thủ RLS: Admin xóa được mọi bài; chủ bài chỉ xóa được bài `pending`.
+  bool canDelete(Activity activity) {
+    if (isAdmin) return true;
+    return canManage(activity) && activity.status == PostStatus.pending;
   }
 
   bool canPost() => _currentUser?.role.canPost ?? false;
@@ -533,10 +656,14 @@ class AppState extends ChangeNotifier {
   List<Activity> get myActivities {
     final user = _currentUser;
     if (user == null) return const [];
+    final myOrg = myOrganization;
     return _activities
         .where(
           (a) =>
               a.ownerId == user.id ||
+              (myOrg != null &&
+                  a.organizationId.isNotEmpty &&
+                  a.organizationId == myOrg.id) ||
               (user.organization != null && a.org == user.organization),
         )
         .toList(growable: false);
@@ -544,7 +671,6 @@ class AppState extends ChangeNotifier {
 
   // ------------------------- Xác thực -------------------------
 
-  /// Đăng nhập bất đồng bộ (dùng Supabase Auth khi ở chế độ live, fallback local khi test offline).
   Future<String?> loginAsync({
     required String email,
     required String password,
@@ -555,15 +681,13 @@ class AppState extends ChangeNotifier {
     try {
       await _authService!.signIn(email: email, password: password);
       await _syncCurrentUserFromSupabase();
-      await _loadUserScopedData();
-      notifyListeners();
+      await refresh();
       return null;
     } catch (e) {
       return AuthService.formatAuthError(e);
     }
   }
 
-  /// Đăng ký bất đồng bộ (dùng Supabase Auth khi ở chế độ live, fallback local khi test offline).
   Future<String?> registerAsync({
     required String name,
     required String email,
@@ -606,8 +730,7 @@ class AppState extends ChangeNotifier {
         return 'Đăng ký thành công. Vui lòng kiểm tra email để xác nhận tài khoản trước khi đăng nhập.';
       }
       await _syncCurrentUserFromSupabase();
-      await _loadUserScopedData();
-      notifyListeners();
+      await refresh();
       return null;
     } catch (e) {
       return AuthService.formatAuthError(e);
@@ -621,7 +744,11 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
     _currentUser = null;
+    _myOrganization = null;
     _reportedIds.clear();
+    if (_useSupabase) {
+      _reports.clear();
+    }
     notifyListeners();
   }
 
@@ -756,12 +883,415 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ------------------------- Bài đăng -------------------------
+  // ------------------------- Hồ sơ Tổ chức & Xác minh -------------------------
+
+  Future<String?> createOrganizationAsync({
+    required String name,
+    required String description,
+    required String contact,
+  }) async {
+    final user = _currentUser;
+    if (user == null) return 'Vui lòng đăng nhập để tạo hồ sơ tổ chức.';
+
+    if (!_useSupabase) {
+      final created = Organization(
+        id: 'org-${_orgSeq++}',
+        ownerId: user.id,
+        name: name.trim(),
+        description: description.trim(),
+        contact: contact.trim(),
+        verificationStatus: VerificationStatus.pending,
+        createdAt: DateTime.now(),
+      );
+      _organizationList.insert(0, created);
+      _myOrganization = created;
+      _orgVerification[created.name] = false;
+      _currentUser = user.copyWith(organization: created.name);
+      notifyListeners();
+      return null;
+    }
+
+    try {
+      final created = await _organizationService!.createOrganization(
+        ownerId: user.id,
+        name: name,
+        description: description,
+        contact: contact,
+      );
+      _myOrganization = created;
+      _upsertOrganization(created);
+      _currentUser = user.copyWith(organization: created.name);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(
+        e,
+        'Không thể tạo hồ sơ tổ chức. Vui lòng thử lại.',
+      );
+    }
+  }
+
+  Future<String?> updateOrganizationAsync({
+    required String id,
+    required String name,
+    required String description,
+    required String contact,
+  }) async {
+    final user = _currentUser;
+    if (user == null) return 'Vui lòng đăng nhập.';
+
+    if (!_useSupabase) {
+      final idx = _organizationList.indexWhere((o) => o.id == id);
+      if (idx < 0) return 'Không tìm thấy hồ sơ tổ chức.';
+      final updated = _organizationList[idx].copyWith(
+        name: name.trim(),
+        description: description.trim(),
+        contact: contact.trim(),
+      );
+      _organizationList[idx] = updated;
+      if (_myOrganization?.id == id) _myOrganization = updated;
+      _currentUser = user.copyWith(organization: updated.name);
+      notifyListeners();
+      return null;
+    }
+
+    try {
+      final updated = await _organizationService!.updateOrganization(
+        id: id,
+        name: name,
+        description: description,
+        contact: contact,
+      );
+      _upsertOrganization(updated);
+      if (_myOrganization?.id == id) _myOrganization = updated;
+      _currentUser = user.copyWith(organization: updated.name);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(
+        e,
+        'Không thể cập nhật hồ sơ tổ chức. Vui lòng thử lại.',
+      );
+    }
+  }
+
+  Future<String?> setOrganizationVerificationStatusAsync(
+    String organizationId,
+    VerificationStatus status,
+  ) async {
+    if (!isAdmin) return 'Chỉ quản trị viên mới có quyền xác minh tổ chức.';
+
+    if (!_useSupabase) {
+      final idx = _organizationList.indexWhere((o) => o.id == organizationId);
+      if (idx < 0) return 'Không tìm thấy tổ chức.';
+      final updated = _organizationList[idx].copyWith(
+        verificationStatus: status,
+      );
+      _organizationList[idx] = updated;
+      _orgVerification[updated.name] = updated.isVerified;
+      _syncActivitiesForOrganization(updated);
+      notifyListeners();
+      return null;
+    }
+
+    try {
+      final updated = await _organizationService!.updateVerificationStatus(
+        id: organizationId,
+        status: status,
+      );
+      _upsertOrganization(updated);
+      _orgVerification[updated.name] = updated.isVerified;
+      _syncActivitiesForOrganization(updated);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(
+        e,
+        'Không thể cập nhật trạng thái xác minh tổ chức.',
+      );
+    }
+  }
+
+  void _upsertOrganization(Organization org) {
+    final idx = _organizationList.indexWhere((o) => o.id == org.id);
+    if (idx >= 0) {
+      _organizationList[idx] = org;
+    } else {
+      _organizationList.insert(0, org);
+    }
+    _orgVerification[org.name] = org.isVerified;
+  }
+
+  void _syncActivitiesForOrganization(Organization org) {
+    for (var i = 0; i < _activities.length; i++) {
+      final a = _activities[i];
+      if (a.organizationId == org.id || a.org == org.name) {
+        _activities[i] = a.copyWith(
+          organization: org,
+          org: org.name,
+          verified: org.isVerified,
+        );
+      }
+    }
+  }
+
+  // ------------------------- Bài đăng (CRUD & Kiểm duyệt) -------------------------
 
   String nextActivityId() => 'p${_activitySeq++}';
 
-  /// Lưu bài mới hoặc cập nhật bài đã có.
-  /// [publishNow] chỉ nên dùng khi quản trị viên tạo/sửa bài.
+  /// Tạo mới hoặc cập nhật hoạt động (nối Supabase thật ở live mode, fallback local ở seeded mode).
+  Future<String?> submitActivityAsync({
+    Activity? existing,
+    required String organizationId,
+    required String organizationName,
+    required String title,
+    required String description,
+    required String location,
+    required DateTime startTime,
+    required DateTime endTime,
+    required String dateText,
+    required String category,
+    required String registrationUrl,
+    required int slots,
+    required List<String> skills,
+    String? imageUrl,
+    bool publishNow = false,
+  }) async {
+    final user = _currentUser;
+    if (user == null) return 'Vui lòng đăng nhập để đăng hoạt động.';
+    if (!canPost()) return 'Tài khoản của bạn không có quyền đăng hoạt động.';
+
+    final targetStatus = (isAdmin && publishNow)
+        ? PostStatus.published
+        : PostStatus.pending;
+
+    if (!_useSupabase) {
+      Organization? matchedOrg;
+      for (final o in _organizationList) {
+        if (o.id == organizationId || o.name == organizationName) {
+          matchedOrg = o;
+          break;
+        }
+      }
+      final activity = Activity(
+        id: existing?.id ?? nextActivityId(),
+        organizationId: matchedOrg?.id ?? organizationId,
+        organization: matchedOrg,
+        title: title.trim(),
+        category: category,
+        org: matchedOrg?.name ?? organizationName.trim(),
+        location: location.trim(),
+        startTime: startTime,
+        endTime: endTime,
+        dateText: dateText.trim(),
+        slots: slots,
+        description: description.trim(),
+        imageUrl: imageUrl?.trim().isEmpty == true ? null : imageUrl?.trim(),
+        ownerId: existing?.ownerId ?? user.id,
+        verified:
+            matchedOrg?.isVerified ??
+            existing?.verified ??
+            isOrganizationVerified(organizationName.trim()),
+        registrationUrl: registrationUrl.trim(),
+        skills: skills,
+        createdAt: existing?.createdAt ?? _formatShortDate(DateTime.now()),
+        status: targetStatus,
+      );
+      saveActivity(activity, publishNow: isAdmin && publishNow);
+      return null;
+    }
+
+    try {
+      final Activity saved;
+      if (existing == null) {
+        saved = await _opportunityService!.createOpportunity(
+          organizationId: organizationId,
+          ownerId: user.id,
+          title: title,
+          description: description,
+          location: location,
+          startTime: startTime,
+          endTime: endTime,
+          dateText: dateText,
+          category: category,
+          registrationUrl: registrationUrl,
+          slots: slots,
+          skills: skills,
+          imageUrl: imageUrl,
+          status: targetStatus,
+        );
+      } else {
+        saved = await _opportunityService!.updateOpportunity(
+          id: existing.id,
+          organizationId: isAdmin ? organizationId : null,
+          title: title,
+          description: description,
+          location: location,
+          startTime: startTime,
+          endTime: endTime,
+          dateText: dateText,
+          category: category,
+          registrationUrl: registrationUrl,
+          slots: slots,
+          skills: skills,
+          imageUrl: imageUrl,
+          status: targetStatus,
+          clearRejectionReason: isAdmin,
+        );
+      }
+      _upsertActivity(saved);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(e, 'Không thể lưu bài đăng. Vui lòng thử lại.');
+    }
+  }
+
+  Future<String?> approveActivityAsync(String id) async {
+    if (!isAdmin) return 'Chỉ quản trị viên mới có quyền duyệt bài.';
+    if (!_useSupabase) {
+      approveActivity(id);
+      return null;
+    }
+    try {
+      final updated = await _opportunityService!.updateOpportunityStatus(
+        id: id,
+        status: PostStatus.published,
+      );
+      _upsertActivity(updated);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(e, 'Không thể duyệt bài đăng.');
+    }
+  }
+
+  Future<String?> rejectActivityAsync(String id, String reason) async {
+    if (!isAdmin) return 'Chỉ quản trị viên mới có quyền từ chối bài.';
+    if (!_useSupabase) {
+      rejectActivity(id, reason);
+      return null;
+    }
+    try {
+      final updated = await _opportunityService!.updateOpportunityStatus(
+        id: id,
+        status: PostStatus.rejected,
+        rejectionReason: reason,
+      );
+      _upsertActivity(updated);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(e, 'Không thể từ chối bài đăng.');
+    }
+  }
+
+  /// Chủ bài hoặc Admin đều có thể đóng bài đăng (`status = 'closed'`).
+  Future<String?> closeActivityAsync(String id) async {
+    final activity = activityById(id);
+    if (activity == null) return 'Không tìm thấy bài đăng.';
+    if (!isAdmin && !canManage(activity)) {
+      return 'Bạn không có quyền đóng bài đăng này.';
+    }
+    if (!_useSupabase) {
+      updateActivity(activity.copyWith(status: PostStatus.closed));
+      return null;
+    }
+    try {
+      final updated = await _opportunityService!.updateOpportunityStatus(
+        id: id,
+        status: PostStatus.closed,
+      );
+      _upsertActivity(updated);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(e, 'Không thể đóng bài đăng.');
+    }
+  }
+
+  Future<String?> reopenActivityAsync(String id) async {
+    if (!isAdmin) return 'Chỉ quản trị viên mới có quyền mở lại bài.';
+    if (!_useSupabase) {
+      reopenActivity(id);
+      return null;
+    }
+    try {
+      final updated = await _opportunityService!.updateOpportunityStatus(
+        id: id,
+        status: PostStatus.published,
+      );
+      _upsertActivity(updated);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(e, 'Không thể mở lại bài đăng.');
+    }
+  }
+
+  Future<String?> submitForReviewAsync(String id) async {
+    final activity = activityById(id);
+    if (activity == null) return 'Không tìm thấy bài đăng.';
+    if (!canManage(activity)) {
+      return 'Bạn không có quyền gửi duyệt lại bài này.';
+    }
+    if (!_useSupabase) {
+      submitForReview(id);
+      return null;
+    }
+    try {
+      final updated = await _opportunityService!.updateOpportunityStatus(
+        id: id,
+        status: PostStatus.pending,
+      );
+      _upsertActivity(updated);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(e, 'Không thể gửi duyệt lại bài đăng.');
+    }
+  }
+
+  Future<String?> deleteActivityAsync(String id) async {
+    final activity = activityById(id);
+    if (activity == null) return 'Không tìm thấy bài đăng.';
+    if (!canDelete(activity)) {
+      return 'Chỉ quản trị viên hoặc chủ bài (khi bài đang chờ duyệt) mới được xóa.';
+    }
+    if (!_useSupabase) {
+      deleteActivity(id);
+      return null;
+    }
+    try {
+      await _opportunityService!.deleteOpportunity(id);
+      _removeActivityLocally(id);
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return _formatDbError(e, 'Không thể xóa bài đăng.');
+    }
+  }
+
+  void _upsertActivity(Activity activity) {
+    final index = _activities.indexWhere((a) => a.id == activity.id);
+    if (index >= 0) {
+      _activities[index] = activity;
+    } else {
+      _activities.insert(0, activity);
+    }
+  }
+
+  void _removeActivityLocally(String id) {
+    _activities.removeWhere((a) => a.id == id);
+    _likes.remove(id);
+    _votes.remove(id);
+    for (final saved in _saved.values) {
+      saved.remove(id);
+    }
+    _reports.removeWhere((r) => r.activityId == id);
+  }
+
+  /// Lưu bài mới hoặc cập nhật bài đã có (chế độ sync/offline).
   void saveActivity(Activity activity, {bool publishNow = false}) {
     final user = _currentUser;
     if (user == null) return;
@@ -836,13 +1366,7 @@ class AppState extends ChangeNotifier {
   void deleteActivity(String id) {
     final activity = activityById(id);
     if (activity == null || !canManage(activity)) return;
-    _activities.removeWhere((a) => a.id == id);
-    _likes.remove(id);
-    _votes.remove(id);
-    for (final saved in _saved.values) {
-      saved.remove(id);
-    }
-    _reports.removeWhere((r) => r.activityId == id);
+    _removeActivityLocally(id);
     notifyListeners();
   }
 
@@ -870,7 +1394,6 @@ class AppState extends ChangeNotifier {
       _currentUser != null &&
       (_saved[_currentUser!.id]?.contains(activityId) ?? false);
 
-  /// Trả về false nếu chưa đăng nhập.
   bool toggleLike(String activityId) {
     final user = _currentUser;
     if (user == null) return false;
@@ -880,7 +1403,6 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// Trả về false nếu chưa đăng nhập.
   bool toggleVote(String activityId) {
     final user = _currentUser;
     if (user == null) return false;
@@ -890,7 +1412,6 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// Trả về false nếu chưa đăng nhập.
   bool toggleSave(String activityId) {
     final user = _currentUser;
     if (user == null) return false;
@@ -900,15 +1421,12 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// Lưu / bỏ lưu hoạt động có đồng bộ bảng `saved_opportunities` trên Supabase.
-  /// Trả về `null` nếu thành công, hoặc thông báo lỗi nếu thất bại.
   Future<String?> toggleSaveAsync(String activityId) async {
     final user = _currentUser;
     if (user == null) return 'Vui lòng đăng nhập để lưu hoạt động.';
     final currentlySaved = isSaved(activityId);
     final set = _saved.putIfAbsent(user.id, () => <String>{});
 
-    // Cập nhật lạc quan (optimistic update)
     if (currentlySaved) {
       set.remove(activityId);
     } else {
@@ -926,7 +1444,6 @@ class AppState extends ChangeNotifier {
       );
       return null;
     } catch (_) {
-      // Rollback nếu ghi Supabase thất bại
       if (currentlySaved) {
         set.add(activityId);
       } else {
@@ -1001,8 +1518,6 @@ class AppState extends ChangeNotifier {
     return report;
   }
 
-  /// Gửi báo cáo vào Supabase `reports` (hoặc local khi test offline).
-  /// Trả về `null` nếu thành công, hoặc chuỗi lỗi tiếng Việt.
   Future<String?> submitReportAsync(String activityId, String reason) async {
     final user = _currentUser;
     if (user == null) return 'Vui lòng đăng nhập để gửi báo cáo.';
@@ -1039,6 +1554,27 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<String?> updateReportStatusAsync(
+    String reportId,
+    ReportStatus status,
+  ) async {
+    if (!isAdmin) return 'Chỉ quản trị viên mới có quyền xử lý báo cáo.';
+    if (!_useSupabase) {
+      _setReportStatus(reportId, status);
+      return null;
+    }
+    try {
+      await _opportunityService!.updateReportStatus(
+        reportId: reportId,
+        status: status.dbValue,
+      );
+      _setReportStatus(reportId, status);
+      return null;
+    } catch (e) {
+      return _formatDbError(e, 'Không thể cập nhật trạng thái báo cáo.');
+    }
+  }
+
   void resolveReport(String reportId) {
     if (!isAdmin) return;
     _setReportStatus(reportId, ReportStatus.resolved);
@@ -1058,7 +1594,6 @@ class AppState extends ChangeNotifier {
 
   // ------------------------- Tổ chức -------------------------
 
-  /// Tải thông tin chi tiết tổ chức và danh sách hoạt động công khai của tổ chức đó.
   Future<({Organization? organization, List<Activity> activities})>
   fetchOrganizationDetail(
     String organizationId, {
@@ -1079,7 +1614,7 @@ class AppState extends ChangeNotifier {
 
     Organization? org = fallbackOrganization;
     if (org == null) {
-      for (final item in mockOrganizations) {
+      for (final item in _organizationList) {
         if ((organizationId.isNotEmpty && item.id == organizationId) ||
             (fallbackOrgName != null && item.name == fallbackOrgName)) {
           org = item;
@@ -1110,6 +1645,9 @@ class AppState extends ChangeNotifier {
 
   List<String> get organizations {
     final names = <String>{};
+    for (final org in _organizationList) {
+      names.add(org.name);
+    }
     for (final activity in _activities) {
       names.add(activity.org);
     }
@@ -1124,6 +1662,9 @@ class AppState extends ChangeNotifier {
     if (_orgVerification.containsKey(organization)) {
       return _orgVerification[organization]!;
     }
+    for (final org in _organizationList) {
+      if (org.name == organization) return org.isVerified;
+    }
     for (final activity in _activities) {
       if (activity.org == organization) return activity.verified;
     }
@@ -1133,6 +1674,15 @@ class AppState extends ChangeNotifier {
   void setOrganizationVerified(String organization, bool verified) {
     if (!isAdmin) return;
     _orgVerification[organization] = verified;
+    for (var i = 0; i < _organizationList.length; i++) {
+      if (_organizationList[i].name == organization) {
+        _organizationList[i] = _organizationList[i].copyWith(
+          verificationStatus: verified
+              ? VerificationStatus.verified
+              : VerificationStatus.pending,
+        );
+      }
+    }
     for (var i = 0; i < _activities.length; i++) {
       if (_activities[i].org == organization) {
         _activities[i] = _activities[i].copyWith(verified: verified);
@@ -1204,6 +1754,9 @@ class AppState extends ChangeNotifier {
     seed('a3', likes: 5, votes: 2);
     seed('a4', likes: 1, votes: 0);
   }
+
+  static String _formatShortDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
   static String _initialsFor(String name) {
     final parts = name.trim().split(RegExp(r'\s+'));
