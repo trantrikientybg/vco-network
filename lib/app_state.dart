@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 
 import 'activity.dart';
+import 'team.dart';
+
+export 'team.dart';
 
 /// Vai trò người dùng trong Volunteer Connect.
 enum UserRole { volunteer, organization, admin }
@@ -23,6 +26,7 @@ class AppUser {
     required this.email,
     required this.password,
     required this.role,
+    required this.team,
     this.organization,
     this.university,
     this.bio = '',
@@ -35,6 +39,7 @@ class AppUser {
   final String? organization;
   final String? university;
   final String bio;
+  final int team;
   final List<String> skills;
 
   String get initials {
@@ -52,6 +57,7 @@ class AppUser {
     String? organization,
     String? university,
     String? bio,
+    int? team,
     List<String>? skills,
   }) {
     return AppUser(
@@ -63,6 +69,7 @@ class AppUser {
       organization: organization ?? this.organization,
       university: university ?? this.university,
       bio: bio ?? this.bio,
+      team: team ?? this.team, // 0 : not in any team
       skills: skills ?? this.skills,
     );
   }
@@ -104,27 +111,6 @@ class Report {
   );
 }
 
-class TeamMember {
-  const TeamMember({
-    required this.id,
-    required this.name,
-    required this.role,
-    required this.initials,
-    this.email = '',
-  });
-
-  final String id, name, role, initials, email;
-
-  TeamMember copyWith({String? name, String? role, String? email}) =>
-      TeamMember(
-        id: id,
-        name: name ?? this.name,
-        role: role ?? this.role,
-        initials: initials,
-        email: email ?? this.email,
-      );
-}
-
 /// Tài khoản demo. Trong bản thật, mật khẩu phải do Supabase Auth quản lý,
 /// không lưu trong mã nguồn phía client.
 const demoUsers = <AppUser>[
@@ -134,8 +120,8 @@ const demoUsers = <AppUser>[
     email: 'volunteer@vc.vn',
     password: '123456',
     role: UserRole.volunteer,
-    //volunteer_team: 'VITs',
     university: 'Đại học Bách khoa Hà Nội',
+    team : 1,
     bio: 'Thích các hoạt động giáo dục và môi trường.',
     skills: ['Thiết kế', 'Truyền thông'],
   ),
@@ -146,6 +132,7 @@ const demoUsers = <AppUser>[
     password: '123456',
     role: UserRole.volunteer,
     university: 'Đại học Bách khoa Hà Nội',
+    team : 1,
     bio: 'Năng động - tự tin - sáng tạo.',
     skills: ['Truyền thông', 'Quản lí', 'Âm nhạc'],
   ),
@@ -156,16 +143,17 @@ const demoUsers = <AppUser>[
     password: '123456',
     role: UserRole.organization,
     organization: 'Sài Gòn Xanh',
+    team : 0,
     bio: 'Điều phối các hoạt động bảo vệ môi trường.',
   ),
   AppUser(
     id: 'u-org2',
-    name: 'Ngọc Hà',
-    email: 'hust@vc.vn',
+    name: 'Hoang Quy',
+    email: 'yungq@vc.vn',
     password: '123456',
     role: UserRole.organization,
-    organization: 'CLB Sinh viên HUST',
-    bio: 'CLB tình nguyện của sinh viên Bách khoa.',
+    team: 2,
+    bio: 'Thành viên của CLB tình nguyện Sinh phẩm.',
   ),
   AppUser(
     id: 'u-org3',
@@ -173,7 +161,7 @@ const demoUsers = <AppUser>[
     email: 'hsv@vc.vn',
     password: '123456',
     role: UserRole.organization,
-    organization: 'Hội Sinh viên Hà Nội',
+    team: 1,
     bio: 'Kết nối sinh viên với các hoạt động cộng đồng.',
   ),
   AppUser(
@@ -182,6 +170,7 @@ const demoUsers = <AppUser>[
     email: 'admin@vc.vn',
     password: '123456',
     role: UserRole.admin,
+    team: 0,
     bio: 'Đội ngũ vận hành Volunteer Connect.',
   ),
 ];
@@ -198,36 +187,7 @@ class AppState extends ChangeNotifier {
     final state = AppState._();
     state._users.addAll(demoUsers);
     state._activities.addAll(mockActivities);
-    state._teamMembers.addAll(const [
-      TeamMember(
-        id: 'tm1',
-        name: 'Minh Anh',
-        role: 'Trưởng nhóm',
-        initials: 'MA',
-        email: 'volunteer@vc.vn',
-      ),
-      TeamMember(
-        id: 'tm2',
-        name: 'Hoàng Quân',
-        role: 'Điều phối',
-        initials: 'HQ',
-        email: 'quan@vc.vn',
-      ),
-      TeamMember(
-        id: 'tm3',
-        name: 'Thảo Linh',
-        role: 'Tình nguyện viên',
-        initials: 'TL',
-        email: 'linh@vc.vn',
-      ),
-      TeamMember(
-        id: 'tm4',
-        name: 'Gia Hân',
-        role: 'Truyền thông',
-        initials: 'GH',
-        email: 'han@vc.vn',
-      ),
-    ]);
+    state._teamMembers.addAll(mockTeam[0].members);
     state._seedReactions();
     state._reports.addAll([
       Report(
@@ -363,6 +323,7 @@ class AppState extends ChangeNotifier {
       email: normalized,
       password: password,
       role: role,
+      team : 0,
       organization: role == UserRole.organization ? organization!.trim() : null,
     );
     _users.add(user);
@@ -384,6 +345,7 @@ class AppState extends ChangeNotifier {
     String? organization,
     String? university,
     String? bio,
+    int? team,
     List<String>? skills,
   }) {
     final user = _currentUser;
@@ -391,6 +353,7 @@ class AppState extends ChangeNotifier {
     final updated = user.copyWith(
       name: name,
       organization: organization,
+      team : team,
       university: university,
       bio: bio,
       skills: skills,

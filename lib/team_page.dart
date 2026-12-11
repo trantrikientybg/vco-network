@@ -4,7 +4,6 @@ import 'admin_page.dart';
 import 'app_state.dart';
 import 'explore_page.dart' show CoverImage;
 import 'my_team.dart';
-import 'team.dart'; // Import TeamData
 import 'theme.dart';
 
 class TeamPage extends StatelessWidget {
@@ -14,9 +13,13 @@ class TeamPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= kWide;
-    final team = mockTeam[0];
     final state = AppScope.of(context);
-    final members = state.teamMembers;
+    final user = state.currentUser;
+    final team = mockTeam.firstWhere(
+      (t) => t.teamId == user?.team,
+      orElse: () => mockTeam.first,
+    );
+    final members = team.members;
     final planned = [
       for (final plan in team.plannedActivities)
         if (state.activityById(plan.id) != null)
