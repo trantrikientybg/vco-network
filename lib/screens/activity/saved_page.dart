@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import 'activity.dart';
-import 'app_state.dart';
-import 'auth_page.dart';
-import 'explore_page.dart' show ActivityCard;
-import 'theme.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/screens/auth/auth_page.dart';
+import 'package:vco_network/screens/home/explore_page.dart' show ActivityCard;
 
 class SavedPage extends StatelessWidget {
   const SavedPage({super.key, this.onNavigateTab});

@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'activity.dart';
-import 'app_state.dart';
-import 'auth_page.dart';
-import 'explore_page.dart' show ActivityMeta, CoverImage;
-import 'home_page.dart' show FooterBar;
-import 'post_editor_page.dart';
-import 'status_chip.dart';
-import 'theme.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/screens/activity/post_editor_page.dart';
+import 'package:vco_network/screens/auth/auth_page.dart';
+import 'package:vco_network/screens/home/explore_page.dart'
+    show ActivityMeta, CoverImage;
+import 'package:vco_network/screens/home/home_page.dart' show FooterBar;
+import 'package:vco_network/widgets/status_chip.dart';
 
 // ---------- Activity Page ----------
 

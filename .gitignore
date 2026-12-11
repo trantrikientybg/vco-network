@@ -4,16 +4,27 @@
 *.pyc
 *.swp
 .DS_Store
+Thumbs.db
 .atom/
 .build/
 .buildlog/
 .history
 .svn/
 .swiftpm/
-.agents/
 migrate_working_dir/
 
-# IntelliJ related
+# Local AI agent workspace
+.agents/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+android/key.properties
+
+# IntelliJ / IDE related
 *.iml
 *.ipr
 *.iws
@@ -28,11 +39,13 @@ migrate_working_dir/
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.packages
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
-/build/
-/coverage/
+build/
+coverage/
 
 # Symbolication related
 app.*.symbols

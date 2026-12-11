@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'app_state.dart';
-import 'theme.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/core/theme/theme.dart';
 
 /// Mở trang đăng nhập nếu cần và trả về true khi người dùng đã đăng nhập.
 Future<bool> ensureSignedIn(BuildContext context) async {

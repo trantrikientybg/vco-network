@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'admin_page.dart';
-import 'app_state.dart';
-import 'explore_page.dart' show CoverImage;
-import 'my_team.dart';
-import 'team.dart'; // Import TeamData
-import 'theme.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/models/team.dart';
+import 'package:vco_network/screens/admin/admin_page.dart';
+import 'package:vco_network/screens/home/explore_page.dart' show CoverImage;
+import 'package:vco_network/screens/team/my_team.dart';
 
 class TeamPage extends StatelessWidget {
   const TeamPage({super.key, this.onNavigateTab});

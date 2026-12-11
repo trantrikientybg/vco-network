@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:vco_network/activity.dart';
-import 'package:vco_network/activity_detail_page.dart';
-import 'package:vco_network/app_state.dart';
-import 'package:vco_network/explore_page.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/screens/activity/activity_detail_page.dart';
+import 'package:vco_network/screens/home/explore_page.dart';
 
 /// Bọc màn hình trong AppScope + MaterialApp để test không cần mạng.
 Widget _app(Widget home, {AppState? state}) {

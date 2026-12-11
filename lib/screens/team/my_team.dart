@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'main.dart';
-import 'activity.dart';
-import 'activity_detail_page.dart';
+
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/screens/activity/activity_detail_page.dart';
 
 // ---------------- Activity Cards -----------------
 

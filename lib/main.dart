@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
-import 'account_page.dart';
-import 'admin_page.dart';
-import 'app_state.dart';
-import 'auth_page.dart';
-import 'explore_page.dart';
-import 'home_page.dart';
-import 'saved_page.dart';
-import 'team_page.dart';
-import 'theme.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/screens/account/account_page.dart';
+import 'package:vco_network/screens/activity/saved_page.dart';
+import 'package:vco_network/screens/admin/admin_page.dart';
+import 'package:vco_network/screens/auth/auth_page.dart';
+import 'package:vco_network/screens/home/explore_page.dart';
+import 'package:vco_network/screens/home/home_page.dart';
+import 'package:vco_network/screens/team/team_page.dart';
 
-export 'theme.dart';
+export 'package:vco_network/core/theme/theme.dart';
 
 void main() => runApp(const VolunteerApp());
 
