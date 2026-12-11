@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'activity.dart';
-import 'theme.dart';
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/models/activity.dart';
 
 Color postStatusColor(PostStatus status) => switch (status) {
   PostStatus.pending => const Color(0xFFB26A00),

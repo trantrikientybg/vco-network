@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:vco_network/account_page.dart';
-import 'package:vco_network/activity.dart';
-import 'package:vco_network/admin_page.dart';
-import 'package:vco_network/app_state.dart';
-import 'package:vco_network/auth_page.dart';
-import 'package:vco_network/post_editor_page.dart';
-import 'package:vco_network/saved_page.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/screens/account/account_page.dart';
+import 'package:vco_network/screens/activity/post_editor_page.dart';
+import 'package:vco_network/screens/activity/saved_page.dart';
+import 'package:vco_network/screens/admin/admin_page.dart';
+import 'package:vco_network/screens/auth/auth_page.dart';
 
 /// Mở một trang qua Navigator để kiểm tra luồng điều hướng thật.
 Widget _pusher(AppState state, Widget page) => AppScope(

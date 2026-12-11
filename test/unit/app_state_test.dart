@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:vco_network/activity.dart';
-import 'package:vco_network/app_state.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/models/activity.dart';
 
 void main() {
   group('Xác thực', () {

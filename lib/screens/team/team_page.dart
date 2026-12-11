@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'admin_page.dart';
-import 'app_state.dart';
-import 'explore_page.dart' show CoverImage;
-import 'my_team.dart';
-import 'theme.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/models/team.dart';
+import 'package:vco_network/screens/admin/admin_page.dart';
+import 'package:vco_network/screens/home/explore_page.dart' show CoverImage;
+import 'package:vco_network/screens/team/my_team.dart';
 
 class TeamPage extends StatelessWidget {
   const TeamPage({super.key, this.onNavigateTab});
@@ -13,13 +14,9 @@ class TeamPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= kWide;
+    final team = mockTeam[0];
     final state = AppScope.of(context);
-    final user = state.currentUser;
-    final team = mockTeam.firstWhere(
-      (t) => t.teamId == user?.team,
-      orElse: () => mockTeam.first,
-    );
-    final members = team.members;
+    final members = state.teamMembers;
     final planned = [
       for (final plan in team.plannedActivities)
         if (state.activityById(plan.id) != null)

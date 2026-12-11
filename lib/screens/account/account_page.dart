@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import 'activity.dart';
-import 'activity_detail_page.dart';
-import 'admin_page.dart';
-import 'app_state.dart';
-import 'auth_page.dart';
-import 'post_editor_page.dart';
-import 'status_chip.dart';
-import 'theme.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/screens/activity/activity_detail_page.dart';
+import 'package:vco_network/screens/activity/post_editor_page.dart';
+import 'package:vco_network/screens/admin/admin_page.dart';
+import 'package:vco_network/screens/auth/auth_page.dart';
+import 'package:vco_network/widgets/status_chip.dart';
 
 class AccountPage extends StatelessWidget {
   const AccountPage({super.key, this.onNavigateTab});

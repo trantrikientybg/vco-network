@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'activity.dart';
-import 'activity_detail_page.dart';
-import 'app_state.dart';
-import 'auth_page.dart';
-import 'post_editor_page.dart';
-import 'theme.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/screens/activity/activity_detail_page.dart';
+import 'package:vco_network/screens/activity/post_editor_page.dart';
+import 'package:vco_network/screens/auth/auth_page.dart';
 
 class ExplorePage extends StatefulWidget {
   const ExplorePage({super.key, this.onNavigateTab});
