@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'activity.dart';
-import 'app_state.dart';
-import 'theme.dart';
+import 'package:vco_network/core/state/app_state.dart';
+import 'package:vco_network/core/theme/theme.dart';
+import 'package:vco_network/models/activity.dart';
 
 /// Biểu mẫu gửi cơ hội mới hoặc chỉnh sửa bài đăng đã có.
 ///
