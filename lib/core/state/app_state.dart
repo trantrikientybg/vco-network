@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 
-import 'activity.dart';
-import 'team.dart';
+import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/models/team.dart';
 
-export 'team.dart';
+export 'package:vco_network/models/team.dart';
 
 /// Vai trò người dùng trong Volunteer Connect.
 enum UserRole { volunteer, organization, admin }
