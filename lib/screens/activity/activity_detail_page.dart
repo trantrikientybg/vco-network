@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
@@ -9,6 +10,7 @@ import 'package:vco_network/screens/auth/auth_page.dart';
 import 'package:vco_network/screens/home/explore_page.dart'
     show ActivityMeta, CoverImage;
 import 'package:vco_network/screens/home/home_page.dart' show FooterBar;
+import 'package:vco_network/screens/organization/organization_detail_page.dart';
 import 'package:vco_network/widgets/status_chip.dart';
 
 // ---------- Activity Page ----------
@@ -33,13 +35,15 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
 
   Future<void> _toggleSave(AppState state) async {
     if (!await ensureSignedIn(context) || !mounted) return;
-    state.toggleSave(widget.id);
+    final error = await state.toggleSaveAsync(widget.id);
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          state.isSaved(widget.id)
-              ? 'Đã lưu hoạt động.'
-              : 'Đã bỏ lưu hoạt động.',
+          error ??
+              (state.isSaved(widget.id)
+                  ? 'Đã lưu hoạt động.'
+                  : 'Đã bỏ lưu hoạt động.'),
         ),
         duration: const Duration(seconds: 1),
       ),
@@ -50,7 +54,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     if (!await ensureSignedIn(context) || !mounted) return;
     if (state.hasReported(activity.id)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bạn đã báo cáo bài đăng này rồi.')),
+        const SnackBar(content: Text('Bạn đã báo cáo hoạt động này rồi.')),
       );
       return;
     }
@@ -59,22 +63,45 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       builder: (_) => const _ReportDialog(),
     );
     if (reason != null && mounted) {
-      state.addReport(activity.id, reason);
+      final error = await state.submitReportAsync(activity.id, reason);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã gửi báo cáo. Cảm ơn bạn đã phản hồi.'),
+        SnackBar(
+          content: Text(
+            error ?? 'Đã gửi báo cáo. Cảm ơn bạn đã phản hồi.',
+          ),
         ),
       );
     }
   }
 
-  void _openRegistration(Activity activity) {
-    if (activity.registrationUrl.trim().isEmpty) {
+  Future<void> _openRegistration(Activity activity) async {
+    final rawUrl = activity.registrationUrl.trim();
+    if (rawUrl.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Bài đăng chưa có liên kết đăng ký.')),
       );
       return;
     }
+    final uri = Uri.tryParse(rawUrl);
+    if (uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
+      try {
+        final launched = await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
+        if (launched) return;
+      } catch (_) {
+        // Fallback sang hộp thoại hiển thị link + nút sao chép.
+      }
+    }
+    if (!mounted) return;
+    _showRegistrationFallbackDialog(rawUrl);
+  }
+
+  void _showRegistrationFallbackDialog(String url) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -84,12 +111,12 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Hoạt động sử dụng biểu mẫu đăng ký của tổ chức. Mở liên kết dưới đây để tiếp tục.',
+              'Hoạt động sử dụng biểu mẫu đăng ký của tổ chức. Mở hoặc sao chép liên kết dưới đây để tiếp tục.',
               style: TextStyle(fontSize: 12, color: kMute, height: 1.5),
             ),
             const SizedBox(height: 10),
             SelectableText(
-              activity.registrationUrl,
+              url,
               style: const TextStyle(fontSize: 13, color: kInk),
             ),
           ],
@@ -101,9 +128,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
           ),
           FilledButton.icon(
             onPressed: () async {
-              await Clipboard.setData(
-                ClipboardData(text: activity.registrationUrl),
-              );
+              await Clipboard.setData(ClipboardData(text: url));
               if (!mounted) return;
               final messenger = ScaffoldMessenger.of(context);
               if (dialogContext.mounted) {
@@ -118,6 +143,18 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
             style: FilledButton.styleFrom(backgroundColor: kInk),
           ),
         ],
+      ),
+    );
+  }
+
+  void _openOrganization(Activity activity) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OrganizationDetailPage(
+          organizationId: activity.organizationId,
+          initialOrganization: activity.organization,
+          fallbackOrgName: activity.org,
+        ),
       ),
     );
   }
@@ -180,6 +217,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       );
     }
     final a = activity;
+    final displayStatus = a.effectiveStatus;
     final canManage = state.canManage(a);
     final isOwner = state.isLoggedIn && state.currentUser!.id == a.ownerId;
 
@@ -208,14 +246,21 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: ActivityMeta(activity: a, big: true)),
+                        Expanded(
+                          child: ActivityMeta(
+                            activity: a,
+                            big: true,
+                            orgTapKey: const Key('detail-org'),
+                            onOrgTap: () => _openOrganization(a),
+                          ),
+                        ),
                         const SizedBox(width: 8),
-                        StatusChip(status: a.status),
+                        StatusChip(status: displayStatus),
                       ],
                     ),
-                    if (a.status != PostStatus.published) ...[
+                    if (displayStatus != PostStatus.published) ...[
                       const SizedBox(height: 12),
-                      _StatusBanner(activity: a),
+                      _StatusBanner(activity: a, status: displayStatus),
                     ],
                     const SizedBox(height: 16),
                     Text(
@@ -250,6 +295,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                       height: wide ? 280 : 200,
                       saved: state.isSaved(a.id),
                       onSave: () => _toggleSave(state),
+                      imageUrl: a.imageUrl,
                     ),
                     const SizedBox(height: 16),
                     const Divider(color: kLine),
@@ -305,7 +351,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                       width: double.infinity,
                       child: FilledButton(
                         key: const Key('register'),
-                        onPressed: a.status == PostStatus.published
+                        onPressed: displayStatus == PostStatus.published
                             ? () => _openRegistration(a)
                             : null,
                         style: FilledButton.styleFrom(
@@ -313,8 +359,10 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         child: Text(
-                          a.status == PostStatus.published
+                          displayStatus == PostStatus.published
                               ? 'Đăng ký tham gia'
+                              : displayStatus == PostStatus.expired
+                              ? 'Hoạt động đã hết hạn'
                               : 'Hoạt động chưa mở đăng ký',
                         ),
                       ),
@@ -429,40 +477,43 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
 }
 
 class _StatusBanner extends StatelessWidget {
-  const _StatusBanner({required this.activity});
+  const _StatusBanner({required this.activity, required this.status});
 
   final Activity activity;
+  final PostStatus status;
 
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(10),
     decoration: BoxDecoration(
-      color: postStatusBackground(activity.status),
+      color: postStatusBackground(status),
       borderRadius: BorderRadius.circular(8),
       border: Border.all(
-        color: postStatusColor(activity.status).withValues(alpha: 0.3),
+        color: postStatusColor(status).withValues(alpha: 0.3),
       ),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(
-          postStatusIcon(activity.status),
+          postStatusIcon(status),
           size: 16,
-          color: postStatusColor(activity.status),
+          color: postStatusColor(status),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            activity.status == PostStatus.rejected
+            status == PostStatus.rejected
                 ? 'Bài đăng bị từ chối: ${activity.rejectionReason ?? 'Không đạt yêu cầu kiểm duyệt.'}'
-                : activity.status == PostStatus.pending
+                : status == PostStatus.pending
                 ? 'Bài đăng đang chờ quản trị viên kiểm duyệt.'
+                : status == PostStatus.expired
+                ? 'Hoạt động này đã kết thúc và hết hạn đăng ký.'
                 : 'Bài đăng đã đóng và không nhận đăng ký mới.',
             style: TextStyle(
               fontSize: 11,
-              color: postStatusColor(activity.status),
+              color: postStatusColor(status),
               height: 1.4,
             ),
           ),

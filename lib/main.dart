@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:vco_network/core/config/supabase_config.dart';
 import 'package:vco_network/core/state/app_state.dart';
 import 'package:vco_network/core/theme/theme.dart';
 import 'package:vco_network/screens/account/account_page.dart';
@@ -12,20 +15,47 @@ import 'package:vco_network/screens/team/team_page.dart';
 
 export 'package:vco_network/core/theme/theme.dart';
 
-void main() => runApp(const VolunteerApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (_) {}
+
+  var useSupabase = false;
+  if (SupabaseConfig.isConfigured) {
+    await Supabase.initialize(
+      url: SupabaseConfig.url,
+      publishableKey: SupabaseConfig.anonKey,
+    );
+    useSupabase = true;
+  }
+
+  runApp(VolunteerApp(useSupabase: useSupabase));
+}
 
 class VolunteerApp extends StatefulWidget {
-  const VolunteerApp({super.key, this.initialState});
+  const VolunteerApp({super.key, this.initialState, this.useSupabase = false});
 
   /// Cho phép test bơm sẵn state mà không cần dữ liệu mạng.
   final AppState? initialState;
+  final bool useSupabase;
 
   @override
   State<VolunteerApp> createState() => _VolunteerAppState();
 }
 
 class _VolunteerAppState extends State<VolunteerApp> {
-  late final AppState _state = widget.initialState ?? AppState.seeded();
+  late final AppState _state = _createState();
+
+  AppState _createState() {
+    if (widget.initialState != null) return widget.initialState!;
+    if (widget.useSupabase) {
+      final state = AppState.supabase();
+      state.initialize();
+      return state;
+    }
+    return AppState.seeded();
+  }
 
   @override
   void dispose() {
@@ -78,9 +108,21 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _currentIndex = 0;
+  String? _exploreQuery;
+  String? _exploreLocation;
+  int _exploreFilterVersion = 0;
 
   void _onTabSelected(int index) {
     setState(() => _currentIndex = index);
+  }
+
+  void _onSearchFromHome({String? query, String? location}) {
+    setState(() {
+      _exploreQuery = query;
+      _exploreLocation = location;
+      _exploreFilterVersion++;
+      _currentIndex = 1;
+    });
   }
 
   Future<void> _openAuth() async {
@@ -111,10 +153,18 @@ class _ShellState extends State<Shell> {
     final user = state.currentUser;
 
     final pages = [
-      HomePage(onNavigateTab: _onTabSelected),
-      const ExplorePage(),
+      HomePage(
+        onNavigateTab: _onTabSelected,
+        onSearchActivities: _onSearchFromHome,
+      ),
+      ExplorePage(
+        onNavigateTab: _onTabSelected,
+        initialQuery: _exploreQuery,
+        initialLocation: _exploreLocation,
+        filterVersion: _exploreFilterVersion,
+      ),
       const TeamPage(),
-      const SavedPage(),
+      SavedPage(onNavigateTab: _onTabSelected),
       AccountPage(onNavigateTab: _onTabSelected),
     ];
 

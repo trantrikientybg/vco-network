@@ -1,6 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import 'package:vco_network/models/activity.dart';
+import 'package:vco_network/models/organization.dart';
+import 'package:vco_network/services/auth_service.dart';
+import 'package:vco_network/services/opportunity_service.dart';
+import 'package:vco_network/services/organization_service.dart';
 
 /// Vai trò người dùng trong Volunteer Connect.
 enum UserRole { volunteer, organization, admin }
@@ -12,8 +19,22 @@ extension UserRoleX on UserRole {
     UserRole.admin => 'Quản trị viên',
   };
 
+  String get dbValue => name;
+
   bool get canPost => this == UserRole.organization || this == UserRole.admin;
   bool get canModerate => this == UserRole.admin;
+}
+
+UserRole userRoleFromString(String? value) {
+  switch (value?.toLowerCase().trim()) {
+    case 'admin':
+      return UserRole.admin;
+    case 'organization':
+      return UserRole.organization;
+    case 'volunteer':
+    default:
+      return UserRole.volunteer;
+  }
 }
 
 class AppUser {
@@ -21,7 +42,7 @@ class AppUser {
     required this.id,
     required this.name,
     required this.email,
-    required this.password,
+    this.password = '',
     required this.role,
     this.organization,
     this.university,
@@ -36,6 +57,28 @@ class AppUser {
   final String? university;
   final String bio;
   final List<String> skills;
+
+  factory AppUser.fromProfileMap(Map<String, dynamic> map) {
+    final rawSkills = map['skills'];
+    final parsedSkills = rawSkills is List
+        ? rawSkills
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList(growable: false)
+        : const <String>[];
+    final rawUni = map['university']?.toString().trim();
+    final rawOrg = map['organization']?.toString().trim();
+    return AppUser(
+      id: (map['id'] ?? '').toString(),
+      name: (map['name'] ?? '').toString(),
+      email: (map['email'] ?? '').toString(),
+      role: userRoleFromString(map['role']?.toString()),
+      organization: (rawOrg != null && rawOrg.isNotEmpty) ? rawOrg : null,
+      university: (rawUni != null && rawUni.isNotEmpty) ? rawUni : null,
+      bio: (map['bio'] ?? '').toString(),
+      skills: parsedSkills,
+    );
+  }
 
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -125,8 +168,7 @@ class TeamMember {
       );
 }
 
-/// Tài khoản demo. Trong bản thật, mật khẩu phải do Supabase Auth quản lý,
-/// không lưu trong mã nguồn phía client.
+/// Tài khoản demo chỉ dùng cho chế độ test offline (`AppState.seeded()`).
 const demoUsers = <AppUser>[
   AppUser(
     id: 'u-vol',
@@ -134,7 +176,6 @@ const demoUsers = <AppUser>[
     email: 'volunteer@vc.vn',
     password: '123456',
     role: UserRole.volunteer,
-    //volunteer_team: 'VITs',
     university: 'Đại học Bách khoa Hà Nội',
     bio: 'Thích các hoạt động giáo dục và môi trường.',
     skills: ['Thiết kế', 'Truyền thông'],
@@ -188,14 +229,39 @@ const demoUsers = <AppUser>[
 
 /// Kho trạng thái dùng chung cho toàn ứng dụng.
 ///
-/// Bản MVP lưu dữ liệu trong bộ nhớ để có thể chạy demo và kiểm thử mà không
-/// cần backend. Khi tích hợp Supabase, thay phần đọc/ghi trong lớp này bằng
-/// repository gọi API; giao diện không cần thay đổi.
+/// Hỗ trợ 2 chế độ:
+/// - `AppState.supabase()`: kết nối Supabase thật (Auth, Opportunities, Saved, Reports, Organizations).
+/// - `AppState.seeded()`: dữ liệu mẫu offline phục vụ unit/widget test.
 class AppState extends ChangeNotifier {
-  AppState._();
+  AppState._({
+    required bool useSupabase,
+    AuthService? authService,
+    OpportunityService? opportunityService,
+    OrganizationService? organizationService,
+  }) : _useSupabase = useSupabase,
+       _authService = authService,
+       _opportunityService = opportunityService,
+       _organizationService = organizationService;
+
+  factory AppState.supabase({
+    AuthService? authService,
+    OpportunityService? opportunityService,
+    OrganizationService? organizationService,
+  }) {
+    final state = AppState._(
+      useSupabase: true,
+      authService: authService ?? AuthService(),
+      opportunityService: opportunityService ?? OpportunityService(),
+      organizationService: organizationService ?? OrganizationService(),
+    );
+    state._categories.addAll(kCategories);
+    state._subscribeAuthChanges();
+    return state;
+  }
 
   factory AppState.seeded() {
-    final state = AppState._();
+    final state = AppState._(useSupabase: false);
+    state._categories.addAll(kCategories);
     state._users.addAll(demoUsers);
     state._activities.addAll(mockActivities);
     state._teamMembers.addAll(const [
@@ -253,25 +319,51 @@ class AppState extends ChangeNotifier {
     return state;
   }
 
+  final bool _useSupabase;
+  final AuthService? _authService;
+  final OpportunityService? _opportunityService;
+  final OrganizationService? _organizationService;
+  StreamSubscription<sb.AuthState>? _authSub;
+
+  final List<String> _categories = [];
   final List<AppUser> _users = [];
   final List<Activity> _activities = [];
   final Map<String, Set<String>> _likes = {};
   final Map<String, Set<String>> _votes = {};
   final Map<String, Set<String>> _saved = {};
+  final Set<String> _reportedIds = {};
   final List<Report> _reports = [];
   final List<TeamMember> _teamMembers = [];
   final Map<String, bool> _orgVerification = {};
 
   AppUser? _currentUser;
+  bool _isLoading = false;
+  String? _errorMessage;
   int _activitySeq = 100;
   int _reportSeq = 100;
   int _memberSeq = 100;
   int _userSeq = 100;
 
+  bool get isSupabaseMode => _useSupabase;
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+
   AppUser? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
   bool get isAdmin => _currentUser?.role == UserRole.admin;
   List<AppUser> get users => List.unmodifiable(_users);
+
+  List<String> get categories => List.unmodifiable(_categories);
+
+  List<String> get availableLocations {
+    final set = <String>{};
+    for (final a in publishedActivities) {
+      final loc = a.location.trim();
+      if (loc.isNotEmpty) set.add(loc);
+    }
+    final sorted = set.toList()..sort();
+    return ['Tất cả', ...sorted];
+  }
 
   List<Activity> get activities => List.unmodifiable(_activities);
   List<Activity> get publishedActivities => _activities
@@ -283,6 +375,141 @@ class AppState extends ChangeNotifier {
   List<Activity> get rejectedActivities => _activities
       .where((a) => a.status == PostStatus.rejected)
       .toList(growable: false);
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  void _subscribeAuthChanges() {
+    final auth = _authService;
+    if (!_useSupabase || auth == null) return;
+    _authSub = auth.onAuthStateChange.listen(
+      (event) async {
+        if (event.event == sb.AuthChangeEvent.signedOut) {
+          _currentUser = null;
+          _reportedIds.clear();
+          notifyListeners();
+          return;
+        }
+        if (event.event == sb.AuthChangeEvent.signedIn ||
+            event.event == sb.AuthChangeEvent.tokenRefreshed ||
+            event.event == sb.AuthChangeEvent.userUpdated) {
+          await _syncCurrentUserFromSupabase();
+          await _loadUserScopedData();
+          notifyListeners();
+        }
+      },
+      onError: (_) {
+        // Bỏ qua lỗi refresh token khi mất mạng; dữ liệu hiện tại vẫn giữ nguyên.
+      },
+    );
+  }
+
+  /// Khởi tạo dữ liệu thật từ Supabase khi mở app.
+  Future<void> initialize() => refresh();
+
+  /// Tải lại toàn bộ dữ liệu từ Supabase (session, categories, opportunities, saved).
+  Future<void> refresh() async {
+    if (!_useSupabase) return;
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _syncCurrentUserFromSupabase();
+
+      final oppService = _opportunityService!;
+      final results = await Future.wait<Object?>([
+        oppService.fetchCategories(),
+        oppService.fetchOpportunities(),
+      ]);
+
+      final fetchedCategories = results[0] as List<String>;
+      _categories
+        ..clear()
+        ..add('Tất cả')
+        ..addAll(
+          fetchedCategories.isNotEmpty
+              ? fetchedCategories
+              : kCategories.where((c) => c != 'Tất cả'),
+        );
+
+      final fetchedOpportunities = results[1] as List<Activity>;
+      _activities
+        ..clear()
+        ..addAll(fetchedOpportunities);
+
+      for (final a in _activities) {
+        if (a.org.isNotEmpty) {
+          _orgVerification[a.org] = a.verified;
+        }
+      }
+
+      await _loadUserScopedData();
+    } on sb.PostgrestException catch (e) {
+      debugPrint('Supabase PostgrestException (${e.code}): ${e.message}');
+      if (e.code == '42501') {
+        _errorMessage =
+            'Không có quyền truy cập dữ liệu (${e.message}). Hãy kiểm tra GRANT quyền và RLS trên Supabase.';
+      } else {
+        _errorMessage = 'Lỗi máy chủ Supabase (${e.code ?? 'DB'}): ${e.message}';
+      }
+    } catch (e) {
+      debugPrint('Supabase refresh error: $e');
+      _errorMessage =
+          'Không thể tải dữ liệu từ máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _syncCurrentUserFromSupabase() async {
+    final auth = _authService;
+    if (!_useSupabase || auth == null) return;
+    if (auth.currentAuthUser == null) {
+      _currentUser = null;
+      return;
+    }
+    try {
+      final map = await auth.fetchCurrentProfile();
+      _currentUser = map != null ? AppUser.fromProfileMap(map) : null;
+    } catch (_) {
+      final u = auth.currentAuthUser;
+      if (u != null) {
+        final meta = u.userMetadata ?? const <String, dynamic>{};
+        _currentUser = AppUser(
+          id: u.id,
+          name: (meta['name'] ?? u.email ?? '').toString(),
+          email: u.email ?? '',
+          role: userRoleFromString(meta['role']?.toString()),
+          organization: meta['organization']?.toString(),
+        );
+      }
+    }
+  }
+
+  Future<void> _loadUserScopedData() async {
+    final user = _currentUser;
+    final oppService = _opportunityService;
+    if (!_useSupabase || user == null || oppService == null) return;
+    try {
+      final savedIds = await oppService.fetchSavedOpportunityIds(user.id);
+      _saved[user.id] = savedIds;
+    } catch (_) {
+      // Giữ trạng thái lưu hiện tại nếu lỗi mạng tạm thời.
+    }
+    try {
+      final reportedIds = await oppService.fetchReportedOpportunityIds(user.id);
+      _reportedIds
+        ..clear()
+        ..addAll(reportedIds);
+    } catch (_) {
+      // RLS có thể giới hạn SELECT reports tùy cấu hình; không chặn luồng chính.
+    }
+  }
 
   Activity? activityById(String id) {
     for (final activity in _activities) {
@@ -316,6 +543,130 @@ class AppState extends ChangeNotifier {
   }
 
   // ------------------------- Xác thực -------------------------
+
+  /// Đăng nhập bất đồng bộ (dùng Supabase Auth khi ở chế độ live, fallback local khi test offline).
+  Future<String?> loginAsync({
+    required String email,
+    required String password,
+  }) async {
+    if (!_useSupabase) {
+      return login(email: email, password: password);
+    }
+    try {
+      await _authService!.signIn(email: email, password: password);
+      await _syncCurrentUserFromSupabase();
+      await _loadUserScopedData();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return AuthService.formatAuthError(e);
+    }
+  }
+
+  /// Đăng ký bất đồng bộ (dùng Supabase Auth khi ở chế độ live, fallback local khi test offline).
+  Future<String?> registerAsync({
+    required String name,
+    required String email,
+    required String password,
+    required UserRole role,
+    String? organization,
+  }) async {
+    if (!_useSupabase) {
+      return register(
+        name: name,
+        email: email,
+        password: password,
+        role: role,
+        organization: organization,
+      );
+    }
+    final normalized = email.trim().toLowerCase();
+    if (name.trim().length < 2) return 'Vui lòng nhập họ tên.';
+    if (!normalized.contains('@') || !normalized.contains('.')) {
+      return 'Email không hợp lệ.';
+    }
+    if (password.length < 6) return 'Mật khẩu cần ít nhất 6 ký tự.';
+    if (role == UserRole.admin) {
+      return 'Không thể tự đăng ký tài khoản quản trị.';
+    }
+    if (role == UserRole.organization &&
+        (organization == null || organization.trim().isEmpty)) {
+      return 'Vui lòng nhập tên tổ chức.';
+    }
+
+    try {
+      final response = await _authService!.signUp(
+        email: normalized,
+        password: password,
+        name: name.trim(),
+        role: role.dbValue,
+        organizationName: organization,
+      );
+      if (response.session == null) {
+        return 'Đăng ký thành công. Vui lòng kiểm tra email để xác nhận tài khoản trước khi đăng nhập.';
+      }
+      await _syncCurrentUserFromSupabase();
+      await _loadUserScopedData();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return AuthService.formatAuthError(e);
+    }
+  }
+
+  Future<void> logoutAsync() async {
+    if (_useSupabase && _authService != null) {
+      try {
+        await _authService.signOut();
+      } catch (_) {}
+    }
+    _currentUser = null;
+    _reportedIds.clear();
+    notifyListeners();
+  }
+
+  Future<String?> updateProfileAsync({
+    String? name,
+    String? organization,
+    String? university,
+    String? bio,
+    List<String>? skills,
+  }) async {
+    final user = _currentUser;
+    if (user == null) return 'Bạn chưa đăng nhập.';
+
+    if (!_useSupabase) {
+      updateProfile(
+        name: name,
+        organization: organization,
+        university: university,
+        bio: bio,
+        skills: skills,
+      );
+      return null;
+    }
+
+    try {
+      await _authService!.updateProfile(
+        userId: user.id,
+        name: name,
+        university: university,
+        bio: bio,
+        skills: skills,
+      );
+      _currentUser = user.copyWith(
+        name: name,
+        organization: organization,
+        university: university,
+        bio: bio,
+        skills: skills,
+      );
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return AuthService.formatAuthError(e);
+    }
+  }
 
   String? login({required String email, required String password}) {
     final normalized = email.trim().toLowerCase();
@@ -375,6 +726,10 @@ class AppState extends ChangeNotifier {
   }
 
   void logout() {
+    if (_useSupabase) {
+      unawaited(logoutAsync());
+      return;
+    }
     _currentUser = null;
     notifyListeners();
   }
@@ -545,6 +900,43 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// Lưu / bỏ lưu hoạt động có đồng bộ bảng `saved_opportunities` trên Supabase.
+  /// Trả về `null` nếu thành công, hoặc thông báo lỗi nếu thất bại.
+  Future<String?> toggleSaveAsync(String activityId) async {
+    final user = _currentUser;
+    if (user == null) return 'Vui lòng đăng nhập để lưu hoạt động.';
+    final currentlySaved = isSaved(activityId);
+    final set = _saved.putIfAbsent(user.id, () => <String>{});
+
+    // Cập nhật lạc quan (optimistic update)
+    if (currentlySaved) {
+      set.remove(activityId);
+    } else {
+      set.add(activityId);
+    }
+    notifyListeners();
+
+    if (!_useSupabase) return null;
+
+    try {
+      await _opportunityService!.toggleSavedOpportunity(
+        userId: user.id,
+        opportunityId: activityId,
+        currentlySaved: currentlySaved,
+      );
+      return null;
+    } catch (_) {
+      // Rollback nếu ghi Supabase thất bại
+      if (currentlySaved) {
+        set.add(activityId);
+      } else {
+        set.remove(activityId);
+      }
+      notifyListeners();
+      return 'Không thể cập nhật mục đã lưu. Vui lòng thử lại.';
+    }
+  }
+
   List<Activity> get savedActivities {
     final user = _currentUser;
     if (user == null) return const [];
@@ -582,6 +974,7 @@ class AppState extends ChangeNotifier {
   bool hasReported(String activityId) {
     final user = _currentUser;
     if (user == null) return false;
+    if (_reportedIds.contains(activityId)) return true;
     return _reports.any(
       (r) =>
           r.activityId == activityId &&
@@ -603,8 +996,47 @@ class AppState extends ChangeNotifier {
       createdAt: DateTime.now(),
     );
     _reports.add(report);
+    _reportedIds.add(activityId);
     notifyListeners();
     return report;
+  }
+
+  /// Gửi báo cáo vào Supabase `reports` (hoặc local khi test offline).
+  /// Trả về `null` nếu thành công, hoặc chuỗi lỗi tiếng Việt.
+  Future<String?> submitReportAsync(String activityId, String reason) async {
+    final user = _currentUser;
+    if (user == null) return 'Vui lòng đăng nhập để gửi báo cáo.';
+    if (reason.trim().length < 5) {
+      return 'Vui lòng mô tả ít nhất 5 ký tự.';
+    }
+    if (hasReported(activityId)) {
+      return 'Bạn đã báo cáo hoạt động này rồi.';
+    }
+
+    if (!_useSupabase) {
+      addReport(activityId, reason);
+      return null;
+    }
+
+    try {
+      await _opportunityService!.submitReport(
+        opportunityId: activityId,
+        reporterId: user.id,
+        reporterName: user.name.isNotEmpty ? user.name : user.email,
+        reason: reason,
+      );
+      _reportedIds.add(activityId);
+      notifyListeners();
+      return null;
+    } on OpportunityServiceException catch (e) {
+      if (e.message.contains('đã báo cáo')) {
+        _reportedIds.add(activityId);
+        notifyListeners();
+      }
+      return e.message;
+    } catch (_) {
+      return 'Không thể gửi báo cáo. Vui lòng thử lại.';
+    }
   }
 
   void resolveReport(String reportId) {
@@ -625,6 +1057,56 @@ class AppState extends ChangeNotifier {
   }
 
   // ------------------------- Tổ chức -------------------------
+
+  /// Tải thông tin chi tiết tổ chức và danh sách hoạt động công khai của tổ chức đó.
+  Future<({Organization? organization, List<Activity> activities})>
+  fetchOrganizationDetail(
+    String organizationId, {
+    Organization? fallbackOrganization,
+    String? fallbackOrgName,
+  }) async {
+    if (_useSupabase &&
+        _organizationService != null &&
+        organizationId.trim().isNotEmpty) {
+      final results = await Future.wait<Object?>([
+        _organizationService.fetchOrganizationById(organizationId),
+        _organizationService.fetchPublishedOpportunities(organizationId),
+      ]);
+      final org = (results[0] as Organization?) ?? fallbackOrganization;
+      final acts = results[1] as List<Activity>;
+      return (organization: org, activities: acts);
+    }
+
+    Organization? org = fallbackOrganization;
+    if (org == null) {
+      for (final item in mockOrganizations) {
+        if ((organizationId.isNotEmpty && item.id == organizationId) ||
+            (fallbackOrgName != null && item.name == fallbackOrgName)) {
+          org = item;
+          break;
+        }
+      }
+    }
+    if (org == null && fallbackOrgName != null && fallbackOrgName.isNotEmpty) {
+      org = Organization(
+        id: organizationId,
+        name: fallbackOrgName,
+        verificationStatus: isOrganizationVerified(fallbackOrgName)
+            ? VerificationStatus.verified
+            : VerificationStatus.pending,
+      );
+    }
+
+    final acts = publishedActivities
+        .where(
+          (a) =>
+              (organizationId.isNotEmpty &&
+                  a.organizationId == organizationId) ||
+              (org != null && a.org == org.name),
+        )
+        .toList(growable: false);
+    return (organization: org, activities: acts);
+  }
 
   List<String> get organizations {
     final names = <String>{};

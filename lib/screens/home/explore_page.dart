@@ -6,10 +6,21 @@ import 'package:vco_network/models/activity.dart';
 import 'package:vco_network/screens/activity/activity_detail_page.dart';
 import 'package:vco_network/screens/activity/post_editor_page.dart';
 import 'package:vco_network/screens/auth/auth_page.dart';
+import 'package:vco_network/screens/organization/organization_detail_page.dart';
 
 class ExplorePage extends StatefulWidget {
-  const ExplorePage({super.key, this.onNavigateTab});
+  const ExplorePage({
+    super.key,
+    this.onNavigateTab,
+    this.initialQuery,
+    this.initialLocation,
+    this.filterVersion = 0,
+  });
+
   final ValueChanged<int>? onNavigateTab;
+  final String? initialQuery;
+  final String? initialLocation;
+  final int filterVersion;
 
   @override
   State<ExplorePage> createState() => _ExplorePageState();
@@ -17,7 +28,34 @@ class ExplorePage extends StatefulWidget {
 
 class _ExplorePageState extends State<ExplorePage> {
   String _category = 'Tất cả';
+  String _location = 'Tất cả';
+  TimeFilter _timeFilter = TimeFilter.all;
   final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _applyExternalFilters();
+  }
+
+  @override
+  void didUpdateWidget(covariant ExplorePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.filterVersion != oldWidget.filterVersion) {
+      setState(_applyExternalFilters);
+    }
+  }
+
+  void _applyExternalFilters() {
+    if (widget.initialQuery != null) {
+      _search.text = widget.initialQuery!;
+    }
+    if (widget.initialLocation != null && widget.initialLocation!.isNotEmpty) {
+      _location = widget.initialLocation == 'Tất cả địa điểm'
+          ? 'Tất cả'
+          : widget.initialLocation!;
+    }
+  }
 
   @override
   void dispose() {
@@ -38,13 +76,15 @@ class _ExplorePageState extends State<ExplorePage> {
   Future<void> _toggleSave(Activity activity) async {
     if (!await ensureSignedIn(context) || !mounted) return;
     final state = AppScope.of(context);
-    state.toggleSave(activity.id);
+    final error = await state.toggleSaveAsync(activity.id);
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          state.isSaved(activity.id)
-              ? 'Đã lưu hoạt động vào mục Đã lưu.'
-              : 'Đã bỏ lưu hoạt động.',
+          error ??
+              (state.isSaved(activity.id)
+                  ? 'Đã lưu hoạt động vào mục Đã lưu.'
+                  : 'Đã bỏ lưu hoạt động.'),
         ),
         duration: const Duration(seconds: 1),
       ),
@@ -62,12 +102,26 @@ class _ExplorePageState extends State<ExplorePage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final wide = MediaQuery.sizeOf(context).width >= kWide;
+    final categories = state.categories.isNotEmpty
+        ? state.categories
+        : kCategories;
+    final selectedCategory = categories.contains(_category)
+        ? _category
+        : 'Tất cả';
+    final locations = state.availableLocations;
+    final selectedLocation = locations.contains(_location)
+        ? _location
+        : 'Tất cả';
+
     final items = filterActivities(
       state.publishedActivities,
-      category: _category,
+      category: selectedCategory,
+      location: selectedLocation,
+      timeFilter: _timeFilter,
       query: _search.text,
     );
-    return Padding(
+
+    return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: wide ? 32 : 16, vertical: 16),
       child: Align(
         alignment: Alignment.centerLeft,
@@ -79,10 +133,10 @@ class _ExplorePageState extends State<ExplorePage> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text(
                           'Bắt đầu từ một điều nhỏ nhất',
                           style: TextStyle(
@@ -99,6 +153,12 @@ class _ExplorePageState extends State<ExplorePage> {
                       ],
                     ),
                   ),
+                  if (state.isSupabaseMode)
+                    IconButton(
+                      tooltip: 'Tải lại danh sách',
+                      onPressed: state.isLoading ? null : state.refresh,
+                      icon: const Icon(Icons.refresh, color: kInk),
+                    ),
                   if (state.canPost())
                     FilledButton.icon(
                       key: const Key('explore-post'),
@@ -137,16 +197,16 @@ class _ExplorePageState extends State<ExplorePage> {
                   mainAxisAlignment: MainAxisAlignment.start,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    for (final c in kCategories)
+                    for (final c in categories)
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
                           key: Key('chip-$c'),
                           label: Text(c),
-                          selected: c == _category,
+                          selected: c == selectedCategory,
                           selectedColor: kInk,
                           labelStyle: TextStyle(
-                            color: c == _category ? Colors.white : kInk,
+                            color: c == selectedCategory ? Colors.white : kInk,
                           ),
                           showCheckmark: false,
                           onSelected: (_) => setState(() => _category = c),
@@ -155,8 +215,124 @@ class _ExplorePageState extends State<ExplorePage> {
                   ],
                 ),
               ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: kLine),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset('assets/Image/pin.png', height: 16),
+                        const SizedBox(width: 6),
+                        DropdownButton<String>(
+                          key: const Key('explore-location'),
+                          value: selectedLocation,
+                          underline: const SizedBox(),
+                          isDense: true,
+                          items: [
+                            for (final loc in locations)
+                              DropdownMenuItem(
+                                value: loc,
+                                child: Text(
+                                  loc == 'Tất cả' ? 'Tất cả địa điểm' : loc,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: kInk,
+                                  ),
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _location = value);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final tf in TimeFilter.values)
+                        ChoiceChip(
+                          key: Key('time-${tf.name}'),
+                          label: Text(
+                            tf.label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          selected: tf == _timeFilter,
+                          selectedColor: kPale,
+                          side: BorderSide(
+                            color: tf == _timeFilter ? kInk : kLine,
+                          ),
+                          labelStyle: TextStyle(
+                            color: kInk,
+                            fontWeight: tf == _timeFilter
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                          ),
+                          showCheckmark: false,
+                          onSelected: (_) => setState(() => _timeFilter = tf),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+              if (state.errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFEBEE),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        color: Color(0xFFB71C1C),
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          state.errorMessage!,
+                          style: const TextStyle(
+                            color: Color(0xFFB71C1C),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: state.refresh,
+                        child: const Text('Thử lại'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
-              if (items.isEmpty)
+              if (state.isLoading && state.activities.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(40),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (items.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(32),
                   child: Center(
@@ -196,30 +372,57 @@ class _ExplorePageState extends State<ExplorePage> {
   }
 }
 
-/// Ảnh bìa: tạm dùng gradient. Có ảnh thật thì thêm field imageUrl trong Activity rồi dùng Image.network.
+/// Ảnh bìa: ưu tiên `Image.network` khi có `imageUrl` hợp lệ, fallback về gradient nếu lỗi.
 class CoverImage extends StatelessWidget {
   const CoverImage({
     super.key,
     this.height = 150,
     this.saved = false,
     this.onSave,
+    this.imageUrl,
   });
+
   final double height;
   final bool saved;
   final VoidCallback? onSave;
+  final String? imageUrl;
+
+  bool get _hasValidImageUrl {
+    final raw = imageUrl?.trim() ?? '';
+    if (raw.isEmpty) return false;
+    final uri = Uri.tryParse(raw);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+  }
+
+  Widget _gradientFallback() => Container(
+    height: height,
+    width: double.infinity,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(10),
+      gradient: const LinearGradient(
+        colors: [Color(0xFF2F8F6B), Color(0xFF8FE22E)],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Stack(
     children: [
-      Container(
-        height: height,
-        decoration: BoxDecoration(
+      if (_hasValidImageUrl)
+        ClipRRect(
           borderRadius: BorderRadius.circular(10),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF2F8F6B), Color(0xFF8FE22E)],
+          child: Image.network(
+            imageUrl!.trim(),
+            height: height,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => _gradientFallback(),
           ),
-        ),
-      ),
+        )
+      else
+        _gradientFallback(),
       if (onSave != null)
         Positioned(
           right: 10,
@@ -262,6 +465,18 @@ class ActivityCard extends StatelessWidget {
   final VoidCallback onSave;
   final VoidCallback? onLike, onVote;
 
+  void _openOrganization(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OrganizationDetailPage(
+          organizationId: activity.organizationId,
+          initialOrganization: activity.organization,
+          fallbackOrgName: activity.org,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = activity;
@@ -275,9 +490,12 @@ class ActivityCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CoverImage(saved: saved, onSave: onSave),
+          CoverImage(saved: saved, onSave: onSave, imageUrl: a.imageUrl),
           const SizedBox(height: 10),
-          ActivityMeta(activity: a),
+          ActivityMeta(
+            activity: a,
+            onOrgTap: () => _openOrganization(context),
+          ),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -376,13 +594,46 @@ class _Reaction extends StatelessWidget {
 
 /// Tag + số chỗ + tên + tổ chức + địa điểm/thời gian. Dùng chung cho thẻ và trang chi tiết.
 class ActivityMeta extends StatelessWidget {
-  const ActivityMeta({super.key, required this.activity, this.big = false});
+  const ActivityMeta({
+    super.key,
+    required this.activity,
+    this.big = false,
+    this.onOrgTap,
+    this.orgTapKey,
+  });
+
   final Activity activity;
   final bool big;
+  final VoidCallback? onOrgTap;
+  final Key? orgTapKey;
 
   @override
   Widget build(BuildContext context) {
     final a = activity;
+    final orgRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            a.org,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              color: onOrgTap != null ? kInk : kMute,
+              fontWeight: onOrgTap != null ? FontWeight.w600 : FontWeight.w400,
+              decoration: onOrgTap != null ? TextDecoration.underline : null,
+            ),
+          ),
+        ),
+        if (a.verified)
+          const Padding(
+            padding: EdgeInsets.only(left: 4),
+            child: Icon(Icons.verified, size: 14, color: Color(0xFF2C7A58)),
+          ),
+      ],
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -416,23 +667,18 @@ class ActivityMeta extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                a.org,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: kMute),
-              ),
+        if (onOrgTap != null)
+          InkWell(
+            key: orgTapKey,
+            onTap: onOrgTap,
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: orgRow,
             ),
-            if (a.verified)
-              const Padding(
-                padding: EdgeInsets.only(left: 4),
-                child: Icon(Icons.verified, size: 14, color: Color(0xFF2C7A58)),
-              ),
-          ],
-        ),
+          )
+        else
+          orgRow,
         const SizedBox(height: 8),
         Wrap(
           spacing: 12,
