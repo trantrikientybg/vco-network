@@ -16,6 +16,15 @@ migrate_working_dir/
 # Local AI agent workspace
 .agents/
 
+# Python / AI service
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
 # Environment & Secrets
 .env
 .env.*
