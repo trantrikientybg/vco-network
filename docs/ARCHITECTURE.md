@@ -399,6 +399,11 @@ The Flutter flow will be:
 The AI service is read-only and receives only the fields needed for matching.
 No auth token or service-role credential is sent to it.
 
+The current `users` profile stores `name`, `bio`, `skills` and `university`. The
+integration therefore needs a small schema/UI extension for `interests`,
+`availability` and `participation_format`; until then the client can send the
+available fields and the service will treat the missing ones neutrally.
+
 ## 8. Cross-cutting concerns
 
 ### Security

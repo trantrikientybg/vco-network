@@ -115,8 +115,8 @@ class RankingTest(unittest.TestCase):
         )
         self.assertEqual(batch.generated_at.tzinfo, timezone.utc)
 
-    def test_previous_experience_does_not_leak_into_ranking(self) -> None:
-        """Same profile + same candidates must be deterministic."""
+    def test_ranking_is_deterministic(self) -> None:
+        """Same profile + same candidates must produce the same result."""
 
         first = self.engine.recommend(self.profile, self.opportunities, now=NOW)
         second = self.engine.recommend(self.profile, self.opportunities, now=NOW)

@@ -130,7 +130,10 @@ def location_score(
         return NEUTRAL
     if profile_location == opportunity_location:
         return 1.0
-    if profile_location in opportunity_location or opportunity_location in profile_location:
+    if (
+        profile_location in opportunity_location
+        or opportunity_location in profile_location
+    ):
         return 0.85
     return 0.0
 
