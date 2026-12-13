@@ -491,7 +491,7 @@ class _TeamTab extends StatelessWidget {
             child: Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: kMint,
+                  backgroundColor: kPale,
                   child: Text(
                     member.initials,
                     style: const TextStyle(

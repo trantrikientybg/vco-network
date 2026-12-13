@@ -10,6 +10,7 @@ import 'package:vco_network/screens/activity/post_editor_page.dart';
 import 'package:vco_network/screens/admin/admin_page.dart';
 import 'package:vco_network/screens/auth/auth_page.dart';
 import 'package:vco_network/screens/organization/organization_form_page.dart';
+import 'package:vco_network/widgets/responsive_card_grid.dart';
 import 'package:vco_network/widgets/status_chip.dart';
 
 class AccountPage extends StatelessWidget {
@@ -112,55 +113,66 @@ class AccountPage extends StatelessWidget {
 
     if (user == null) {
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircleAvatar(
-                  radius: 32,
-                  backgroundColor: kPale,
-                  child: Icon(Icons.person_outline, size: 34, color: kInk),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Chào mừng đến Volunteer Connect',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: kInk,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Đăng nhập để lưu hoạt động, bình chọn, gửi bài và quản lý hồ sơ của bạn.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: kMute, height: 1.5),
-                ),
-                const SizedBox(height: 18),
-                FilledButton(
-                  key: const Key('account-login'),
-                  onPressed: () => Navigator.of(context).push<bool>(
-                    MaterialPageRoute(builder: (_) => const AuthPage()),
-                  ),
-                  style: FilledButton.styleFrom(backgroundColor: kInk),
-                  child: const Text('Đăng nhập'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).push<bool>(
-                    MaterialPageRoute(
-                      builder: (_) => const AuthPage(startInRegisterMode: true),
+            child: Container(
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: kLine),
+                boxShadow: kCardShadow,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircleAvatar(
+                    radius: 34,
+                    backgroundColor: kBeCat,
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      size: 34,
+                      color: kXanhCoVit,
                     ),
                   ),
-                  child: const Text(
-                    'Tạo tài khoản mới',
-                    style: TextStyle(color: kInk),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Chào mừng đến Volunteer Connect',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: kTextDeep,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Đăng nhập để lưu hoạt động, bình chọn, gửi bài và quản lý hồ sơ của bạn.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13.5, color: kMute, height: 1.5),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    key: const Key('account-login'),
+                    onPressed: () => Navigator.of(context).push<bool>(
+                      MaterialPageRoute(builder: (_) => const AuthPage()),
+                    ),
+                    child: const Text('Đăng nhập'),
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const AuthPage(startInRegisterMode: true),
+                      ),
+                    ),
+                    child: const Text('Tạo tài khoản mới'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -169,7 +181,7 @@ class AccountPage extends StatelessWidget {
 
     final myActivities = state.myActivities;
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: wide ? 32 : 16, vertical: 16),
+      padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 16, vertical: 24),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1000),
@@ -178,28 +190,29 @@ class AccountPage extends StatelessWidget {
             children: [
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(18),
+                padding: EdgeInsets.all(wide ? 24 : 18),
                 decoration: BoxDecoration(
-                  color: kPale,
-                  borderRadius: BorderRadius.circular(16),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: kLine),
+                  boxShadow: kCardShadow,
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CircleAvatar(
-                      radius: 30,
-                      backgroundColor: kMint,
+                      radius: 32,
+                      backgroundColor: kXanhCoVit,
                       child: Text(
                         user.initials,
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
-                          color: kInk,
+                          color: Colors.white,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,16 +221,19 @@ class AccountPage extends StatelessWidget {
                             user.name,
                             style: const TextStyle(
                               fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: kInk,
+                              fontWeight: FontWeight.w800,
+                              color: kTextDeep,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             user.email,
-                            style: const TextStyle(fontSize: 12, color: kMute),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: kMute,
+                            ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 8),
                           Wrap(
                             spacing: 8,
                             runSpacing: 6,
@@ -236,18 +252,18 @@ class AccountPage extends StatelessWidget {
                             ],
                           ),
                           if (user.bio.isNotEmpty) ...[
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             Text(
                               user.bio,
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 13,
                                 color: kMute,
                                 height: 1.5,
                               ),
                             ),
                           ],
                           if (user.skills.isNotEmpty) ...[
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             Wrap(
                               spacing: 6,
                               runSpacing: 6,
@@ -256,10 +272,14 @@ class AccountPage extends StatelessWidget {
                                   Chip(
                                     label: Text(
                                       skill,
-                                      style: const TextStyle(fontSize: 10),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: kXanhCoVit,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                     visualDensity: VisualDensity.compact,
-                                    backgroundColor: Colors.white,
+                                    backgroundColor: kBeCat,
                                     side: const BorderSide(color: kLine),
                                   ),
                               ],
@@ -279,7 +299,7 @@ class AccountPage extends StatelessWidget {
                 ),
               ),
               if (!wide) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
@@ -290,10 +310,12 @@ class AccountPage extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
+              const SizedBox(height: 18),
+              ResponsiveCardGrid(
+                spacing: 12,
+                maxColumnsWide: 4,
+                mediumBreakpoint: 520,
+                wideBreakpoint: 820,
                 children: [
                   _StatCard(
                     label: 'Đã thích',
@@ -491,8 +513,8 @@ class _AdminPanel extends StatelessWidget {
             context,
           ).push(MaterialPageRoute(builder: (_) => const AdminPage())),
           style: FilledButton.styleFrom(
-            backgroundColor: kMint,
-            foregroundColor: kInk,
+            backgroundColor: kCamSanHo,
+            foregroundColor: Colors.white,
           ),
           child: const Text('Mở bảng điều khiển'),
         ),
@@ -761,17 +783,24 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 155,
-    padding: const EdgeInsets.all(12),
+    padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(18),
       border: Border.all(color: kLine),
+      boxShadow: kSoftShadow,
     ),
     child: Row(
       children: [
-        Icon(icon, size: 18, color: kInk),
-        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.all(9),
+          decoration: BoxDecoration(
+            color: kBeCat,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, size: 19, color: kXanhCoVit),
+        ),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -779,16 +808,16 @@ class _StatCard extends StatelessWidget {
               Text(
                 '$value',
                 style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: kInk,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: kTextDeep,
                 ),
               ),
               Text(
                 label,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, color: kMute),
+                style: const TextStyle(fontSize: 11, color: kMute),
               ),
             ],
           ),

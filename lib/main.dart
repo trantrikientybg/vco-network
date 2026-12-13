@@ -70,20 +70,7 @@ class _VolunteerAppState extends State<VolunteerApp> {
       child: MaterialApp(
         title: 'Volunteer Connect',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorSchemeSeed: kInk,
-          textTheme: const TextTheme(
-            displayLarge: TextStyle(fontSize: 57, fontWeight: FontWeight.w700),
-            titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-            bodyMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w400),
-            labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-          ),
-          scaffoldBackgroundColor: Colors.white,
-          snackBarTheme: const SnackBarThemeData(
-            behavior: SnackBarBehavior.floating,
-          ),
-        ),
+        theme: buildAppTheme(),
         home: const Shell(),
       ),
     );
@@ -93,7 +80,7 @@ class _VolunteerAppState extends State<VolunteerApp> {
 // ---------- Shell: Web = Navigation ngang, Mobile = Tab dưới ----------
 const _tabs = [
   ('Trang chủ', Icons.home_outlined, 'assets/Image/home.png'),
-  ('Khám phá', Icons.explore_outlined, 'assets/Image/clip.png'),
+  ('Khám phá', Icons.explore_outlined, 'assets/Image/explore.png'),
   ('Đội của bạn', Icons.groups_outlined, 'assets/Image/team.png'),
   ('Đã lưu', Icons.bookmark_outline, 'assets/Image/pin.png'),
   ('Tài khoản', Icons.person_outline, 'assets/Image/people.png'),
@@ -170,193 +157,311 @@ class _ShellState extends State<Shell> {
 
     return Scaffold(
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(64),
+        preferredSize: const Size.fromHeight(68),
         child: Container(
           decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: kLine)),
+            color: Colors.white,
+            border: Border(bottom: BorderSide(color: kLine, width: 1)),
           ),
-          padding: EdgeInsets.symmetric(horizontal: wide ? 32 : 16),
+          padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 16),
           child: SafeArea(
-            child: Row(
-              children: [
-                Image.asset('assets/Image/logo.png', height: 30),
-                const SizedBox(width: 8),
-                const Text(
-                  'Volunteer Connect',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: kInk,
-                  ),
-                ),
-                const Spacer(),
-                if (wide) ...[
-                  for (var i = 0; i < _tabs.length - 1; i++)
-                    TextButton.icon(
-                      onPressed: () => _onTabSelected(i),
-                      icon: Image.asset(_tabs[i].$3, height: 22),
-                      label: Text(
-                        _tabs[i].$1,
-                        style: TextStyle(
-                          color: kInk,
-                          fontWeight: i == _currentIndex
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          decoration: i == _currentIndex
-                              ? TextDecoration.underline
-                              : null,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: InkWell(
+                          onTap: () => _onTabSelected(0),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.asset('assets/Image/logo.png', height: 30),
+                                const SizedBox(width: 8),
+                                const Flexible(
+                                  child: Text(
+                                    'Volunteer Connect',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 17,
+                                      color: kTextDeep,
+                                      letterSpacing: -0.3,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  const SizedBox(width: 12),
-                ],
-                IconButton(
-                  onPressed: () => state.isAdmin
-                      ? _openAdmin(initialTab: 3)
-                      : ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              state.isAdmin
-                                  ? 'Bạn có báo cáo mới cần xử lý.'
-                                  : 'Chưa có thông báo mới.',
+                    const SizedBox(width: 6),
+                    if (wide) ...[
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < _tabs.length - 1; i++) ...[
+                            if (i > 0) const SizedBox(width: 6),
+                            _HeaderNavItem(
+                              label: _tabs[i].$1,
+                              assetPath: _tabs[i].$3,
+                              selected: i == _currentIndex,
+                              onTap: () => _onTabSelected(i),
                             ),
-                          ),
-                        ),
-                  icon: Badge(
-                    isLabelVisible: state.isAdmin && state.openReportCount > 0,
-                    label: Text('${state.openReportCount}'),
-                    child: Image.asset('assets/Image/bell.png', height: 22),
-                  ),
-                  tooltip: 'Thông báo',
-                ),
-                if (state.isAdmin)
-                  IconButton(
-                    key: const Key('header-admin'),
-                    onPressed: () => _openAdmin(),
-                    icon: const Icon(
-                      Icons.admin_panel_settings_outlined,
-                      color: kInk,
-                    ),
-                    tooltip: 'Quản trị hệ thống',
-                  ),
-                if (user == null)
-                  wide
-                      ? OutlinedButton(
-                          key: const Key('header-login'),
-                          onPressed: _openAuth,
-                          child: const Text('Đăng nhập'),
-                        )
-                      : IconButton(
-                          key: const Key('header-login-icon'),
-                          onPressed: _openAuth,
-                          icon: const Icon(Icons.login, color: kInk),
-                          tooltip: 'Đăng nhập',
-                        )
-                else
-                  PopupMenuButton<String>(
-                    key: const Key('header-user-menu'),
-                    tooltip: 'Tài khoản của ${user.name}',
-                    onSelected: (value) {
-                      switch (value) {
-                        case 'account':
-                          _onTabSelected(4);
-                          break;
-                        case 'admin':
-                          _openAdmin();
-                          break;
-                        case 'logout':
-                          state.logout();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Đã đăng xuất.')),
-                          );
-                          break;
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        enabled: false,
-                        child: Text(
-                          '${user.name} · ${user.role.label}',
-                          style: const TextStyle(fontSize: 12, color: kMute),
-                        ),
-                      ),
-                      const PopupMenuDivider(),
-                      const PopupMenuItem(
-                        value: 'account',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.person_outline),
-                          title: Text('Tài khoản của tôi'),
-                        ),
-                      ),
-                      if (state.isAdmin)
-                        const PopupMenuItem(
-                          value: 'admin',
-                          child: ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.admin_panel_settings_outlined),
-                            title: Text('Quản trị hệ thống'),
-                          ),
-                        ),
-                      const PopupMenuItem(
-                        value: 'logout',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.logout),
-                          title: Text('Đăng xuất'),
-                        ),
-                      ),
-                    ],
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: kMint,
-                          child: Text(
-                            user.initials,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: kInk,
-                            ),
-                          ),
-                        ),
-                        if (wide) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            user.name,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: kInk,
-                            ),
-                          ),
-                          const Icon(Icons.arrow_drop_down, color: kInk),
+                          ],
                         ],
-                      ],
+                      ),
+                      const SizedBox(width: 16),
+                    ],
+                    IconButton(
+                      onPressed: () => state.isAdmin
+                          ? _openAdmin(initialTab: 3)
+                          : ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Chưa có thông báo mới.'),
+                              ),
+                            ),
+                      icon: Badge(
+                        isLabelVisible:
+                            state.isAdmin && state.openReportCount > 0,
+                        backgroundColor: kCamSanHo,
+                        label: Text('${state.openReportCount}'),
+                        child: Image.asset('assets/Image/bell.png', height: 22),
+                      ),
+                      tooltip: 'Thông báo',
                     ),
-                  ),
-              ],
+                    if (state.isAdmin)
+                      IconButton(
+                        key: const Key('header-admin'),
+                        onPressed: () => _openAdmin(),
+                        icon: const Icon(
+                          Icons.admin_panel_settings_outlined,
+                          color: kXanhCoVit,
+                        ),
+                        tooltip: 'Quản trị hệ thống',
+                      ),
+                    const SizedBox(width: 4),
+                    if (user == null)
+                      wide
+                          ? OutlinedButton(
+                              key: const Key('header-login'),
+                              onPressed: _openAuth,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: kXanhCoVit,
+                                side: const BorderSide(
+                                  color: kXanhCoVit,
+                                  width: 1.5,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
+                              ),
+                              child: const Text('Đăng nhập'),
+                            )
+                          : IconButton(
+                              key: const Key('header-login-icon'),
+                              onPressed: _openAuth,
+                              icon: const Icon(Icons.login, color: kXanhCoVit),
+                              tooltip: 'Đăng nhập',
+                            )
+                    else
+                      PopupMenuButton<String>(
+                        key: const Key('header-user-menu'),
+                        tooltip: 'Tài khoản của ${user.name}',
+                        onSelected: (value) {
+                          switch (value) {
+                            case 'account':
+                              _onTabSelected(4);
+                              break;
+                            case 'admin':
+                              _openAdmin();
+                              break;
+                            case 'logout':
+                              state.logout();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Đã đăng xuất.')),
+                              );
+                              break;
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            enabled: false,
+                            child: Text(
+                              '${user.name} · ${user.role.label}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: kMute,
+                              ),
+                            ),
+                          ),
+                          const PopupMenuDivider(),
+                          const PopupMenuItem(
+                            value: 'account',
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.person_outline),
+                              title: Text('Tài khoản của tôi'),
+                            ),
+                          ),
+                          if (state.isAdmin)
+                            const PopupMenuItem(
+                              value: 'admin',
+                              child: ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  Icons.admin_panel_settings_outlined,
+                                ),
+                                title: Text('Quản trị hệ thống'),
+                              ),
+                            ),
+                          const PopupMenuItem(
+                            value: 'logout',
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.logout),
+                              title: Text('Đăng xuất'),
+                            ),
+                          ),
+                        ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: kKemAm,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: kLine),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 15,
+                                backgroundColor: kXanhCoVit,
+                                child: Text(
+                                  user.initials,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              if (wide) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  user.name,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: kTextDeep,
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  color: kMute,
+                                  size: 18,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
-      // IndexedStack giúp giữ nguyên trạng thái từng Tab khi chuyển đổi
       body: IndexedStack(index: _currentIndex, children: pages),
       bottomNavigationBar: wide
           ? null
-          : NavigationBar(
-              selectedIndex: _currentIndex,
-              onDestinationSelected: _onTabSelected,
-              destinations: [
-                for (final t in _tabs)
-                  NavigationDestination(icon: Icon(t.$2), label: t.$1),
-              ],
+          : Container(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: kLine)),
+              ),
+              child: NavigationBar(
+                selectedIndex: _currentIndex,
+                onDestinationSelected: _onTabSelected,
+                destinations: [
+                  for (final t in _tabs)
+                    NavigationDestination(icon: Icon(t.$2), label: t.$1),
+                ],
+              ),
             ),
+    );
+  }
+}
+
+class _HeaderNavItem extends StatelessWidget {
+  const _HeaderNavItem({
+    required this.label,
+    required this.assetPath,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String assetPath;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected
+          ? kXanhCoVit.withValues(alpha: 0.10)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: selected
+                  ? kXanhCoVit.withValues(alpha: 0.35)
+                  : Colors.transparent,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(assetPath, height: 18),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? kXanhCoVit : kTextDeep,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 13.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -371,8 +476,8 @@ class PlaceholderView extends StatelessWidget {
     height: 400,
     child: Center(
       child: Text(
-        '$name – đang phát triển',
-        style: const TextStyle(color: kMute),
+        name,
+        style: const TextStyle(fontSize: 18, color: kMute),
       ),
     ),
   );

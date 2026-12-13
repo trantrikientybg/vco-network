@@ -120,24 +120,28 @@ class _AuthPageState extends State<AuthPage> {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= kWide;
     return Scaffold(
-      backgroundColor: kPale,
+      backgroundColor: kKemAm,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        foregroundColor: kInk,
+        foregroundColor: kTextDeep,
         title: const Text('Tài khoản Volunteer Connect'),
       ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: wide ? 32 : 16, vertical: 20),
-        child: Center(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: wide ? 32 : 16,
+            vertical: 12,
+          ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
+            constraints: const BoxConstraints(maxWidth: 500),
             child: Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: kLine),
+                boxShadow: kCardShadow,
               ),
               child: Form(
                 key: _formKey,
@@ -145,16 +149,17 @@ class _AuthPageState extends State<AuthPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Image.asset('assets/Image/logo.png', height: 38),
+                        Image.asset('assets/Image/logo.png', height: 34),
                         const SizedBox(width: 10),
-                        Expanded(
+                        Flexible(
                           child: Text(
                             _register ? 'Tạo tài khoản mới' : 'Đăng nhập',
                             style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: kInk,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: kTextDeep,
                             ),
                           ),
                         ),
@@ -165,13 +170,14 @@ class _AuthPageState extends State<AuthPage> {
                       _register
                           ? 'Tham gia cộng đồng tình nguyện và kết nối với các tổ chức.'
                           : 'Đăng nhập để lưu hoạt động, bình chọn và quản lý bài đăng.',
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         color: kMute,
-                        height: 1.5,
+                        height: 1.4,
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
                     if (_register) ...[
                       TextFormField(
                         key: const Key('auth-name'),
@@ -180,7 +186,6 @@ class _AuthPageState extends State<AuthPage> {
                         decoration: const InputDecoration(
                           labelText: 'Họ và tên',
                           prefixIcon: Icon(Icons.person_outline),
-                          border: OutlineInputBorder(),
                           errorMaxLines: 2,
                           errorStyle: TextStyle(
                             color: Color(0xFFB71C1C),
@@ -204,7 +209,6 @@ class _AuthPageState extends State<AuthPage> {
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Bạn tham gia với vai trò',
-                          border: OutlineInputBorder(),
                         ),
                         items: const [
                           DropdownMenuItem(
@@ -228,7 +232,6 @@ class _AuthPageState extends State<AuthPage> {
                           decoration: const InputDecoration(
                             labelText: 'Tên tổ chức / câu lạc bộ',
                             prefixIcon: Icon(Icons.apartment_outlined),
-                            border: OutlineInputBorder(),
                             errorMaxLines: 2,
                             errorStyle: TextStyle(
                               color: Color(0xFFB71C1C),
@@ -256,7 +259,6 @@ class _AuthPageState extends State<AuthPage> {
                       decoration: const InputDecoration(
                         labelText: 'Email',
                         prefixIcon: Icon(Icons.mail_outline),
-                        border: OutlineInputBorder(),
                       ),
                       validator: (v) {
                         final email = (v ?? '').trim();
@@ -275,7 +277,6 @@ class _AuthPageState extends State<AuthPage> {
                       decoration: InputDecoration(
                         labelText: 'Mật khẩu',
                         prefixIcon: const Icon(Icons.lock_outline),
-                        border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           tooltip: _obscure ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                           onPressed: () => setState(() => _obscure = !_obscure),
@@ -293,28 +294,27 @@ class _AuthPageState extends State<AuthPage> {
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFEBEE),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           _error!,
                           key: const Key('auth-error'),
                           style: const TextStyle(
                             color: Color(0xFFB71C1C),
-                            fontSize: 12,
+                            fontSize: 12.5,
                           ),
                         ),
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     FilledButton(
                       key: const Key('auth-submit'),
                       onPressed: _submitting ? null : _submit,
                       style: FilledButton.styleFrom(
-                        backgroundColor: kInk,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
                       child: _submitting
                           ? const SizedBox(
@@ -327,7 +327,7 @@ class _AuthPageState extends State<AuthPage> {
                             )
                           : Text(_register ? 'Tạo tài khoản' : 'Đăng nhập'),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     TextButton(
                       key: const Key('auth-toggle-mode'),
                       onPressed: () => setState(() {
@@ -338,23 +338,24 @@ class _AuthPageState extends State<AuthPage> {
                         _register
                             ? 'Đã có tài khoản? Đăng nhập'
                             : 'Chưa có tài khoản? Đăng ký',
-                        style: const TextStyle(color: kInk),
                       ),
                     ),
                     if (!_register && !AppScope.of(context).isSupabaseMode) ...[
-                      const Divider(height: 28, color: kLine),
+                      const Divider(height: 18, color: kLine),
                       const Text(
-                        'Tài khoản demo',
+                        'Tài khoản demo (mật khẩu: 123456)',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: kInk,
+                          color: kTextDeep,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
+                        alignment: WrapAlignment.center,
                         spacing: 8,
-                        runSpacing: 8,
+                        runSpacing: 6,
                         children: [
                           _DemoChip(
                             key: const Key('demo-volunteer'),
@@ -375,11 +376,6 @@ class _AuthPageState extends State<AuthPage> {
                             onTap: _fillDemo,
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Mật khẩu chung: 123456',
-                        style: TextStyle(fontSize: 11, color: kMute),
                       ),
                     ],
                   ],
@@ -406,10 +402,15 @@ class _DemoChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ActionChip(
-    avatar: const Icon(Icons.person_pin_circle_outlined, size: 18, color: kInk),
+    avatar: const Icon(
+      Icons.person_pin_circle_outlined,
+      size: 18,
+      color: kXanhCoVit,
+    ),
     label: Text(label),
     onPressed: () => onTap(email),
-    backgroundColor: kPale,
+    backgroundColor: kBeCat,
     side: const BorderSide(color: kLine),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
   );
 }
