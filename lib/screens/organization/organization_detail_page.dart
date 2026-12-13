@@ -6,6 +6,7 @@ import 'package:vco_network/models/activity.dart';
 import 'package:vco_network/models/organization.dart';
 import 'package:vco_network/screens/auth/auth_page.dart';
 import 'package:vco_network/screens/home/explore_page.dart' show ActivityCard;
+import 'package:vco_network/widgets/responsive_card_grid.dart';
 
 /// Trang hồ sơ tổ chức: hiển thị thông tin, trạng thái xác minh và danh sách
 /// các hoạt động công khai của tổ chức đó.
@@ -119,11 +120,8 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
     final org = _organization;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: kKemAm,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: kInk,
-        elevation: 0,
         title: Text(org?.name ?? widget.fallbackOrgName ?? 'Hồ sơ tổ chức'),
       ),
       body: _loading
@@ -139,7 +137,6 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: _load,
-                      style: FilledButton.styleFrom(backgroundColor: kInk),
                       child: const Text('Thử lại'),
                     ),
                   ],
@@ -155,22 +152,23 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
             )
           : SingleChildScrollView(
               padding: EdgeInsets.symmetric(
-                horizontal: wide ? 32 : 16,
-                vertical: 20,
+                horizontal: wide ? 24 : 16,
+                vertical: 24,
               ),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1000),
+                  constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(20),
+                        padding: EdgeInsets.all(wide ? 26 : 20),
                         decoration: BoxDecoration(
-                          color: kPale,
-                          borderRadius: BorderRadius.circular(16),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
                           border: Border.all(color: kLine),
+                          boxShadow: kCardShadow,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,15 +177,15 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 CircleAvatar(
-                                  radius: 28,
-                                  backgroundColor: kPale,
+                                  radius: 30,
+                                  backgroundColor: kBeCat,
                                   child: const Icon(
                                     Icons.apartment_outlined,
-                                    color: kInk,
-                                    size: 28,
+                                    color: kXanhCoVit,
+                                    size: 30,
                                   ),
                                 ),
-                                const SizedBox(width: 14),
+                                const SizedBox(width: 16),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -196,9 +194,9 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
                                       Text(
                                         org.name,
                                         style: const TextStyle(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w700,
-                                          color: kInk,
+                                          fontSize: 23,
+                                          fontWeight: FontWeight.w800,
+                                          color: kTextDeep,
                                         ),
                                       ),
                                       const SizedBox(height: 6),
@@ -215,9 +213,9 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
                               Text(
                                 org.description,
                                 style: const TextStyle(
-                                  fontSize: 13,
-                                  color: kInk,
-                                  height: 1.5,
+                                  fontSize: 13.5,
+                                  color: kTextDeep,
+                                  height: 1.55,
                                 ),
                               ),
                             ],
@@ -235,7 +233,7 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
                                     child: SelectableText(
                                       'Liên hệ: ${org.contact}',
                                       style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 12.5,
                                         color: kMute,
                                       ),
                                     ),
@@ -246,23 +244,23 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 26),
                       Text(
                         'Hoạt động công khai (${_activities.length})',
                         style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: kInk,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: kTextDeep,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       if (_activities.isEmpty)
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(24),
+                          padding: const EdgeInsets.all(28),
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(18),
                             border: Border.all(color: kLine),
                           ),
                           child: const Center(
@@ -273,23 +271,18 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
                           ),
                         )
                       else
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 16,
+                        ResponsiveCardGrid(
                           children: [
                             for (final a in _activities)
-                              SizedBox(
-                                width: wide ? 310 : double.infinity,
-                                child: ActivityCard(
-                                  activity: a,
-                                  saved: state.isSaved(a.id),
-                                  liked: state.isLiked(a.id),
-                                  voted: state.isVoted(a.id),
-                                  likeCount: state.likeCount(a.id),
-                                  onSave: () => _toggleSave(a),
-                                  onLike: () => _toggleLike(a),
-                                  onVote: () => _toggleVote(a),
-                                ),
+                              ActivityCard(
+                                activity: a,
+                                saved: state.isSaved(a.id),
+                                liked: state.isLiked(a.id),
+                                voted: state.isVoted(a.id),
+                                likeCount: state.likeCount(a.id),
+                                onSave: () => _toggleSave(a),
+                                onLike: () => _toggleLike(a),
+                                onVote: () => _toggleVote(a),
                               ),
                           ],
                         ),
@@ -312,7 +305,7 @@ class _VerificationBadge extends StatelessWidget {
     final (color, bg, icon) = switch (status) {
       VerificationStatus.verified => (
         const Color(0xFF2C7A58),
-        Colors.white,
+        kBeCat,
         Icons.verified,
       ),
       VerificationStatus.pending => (

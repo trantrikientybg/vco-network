@@ -5,6 +5,7 @@ import 'package:vco_network/core/theme/theme.dart';
 import 'package:vco_network/models/activity.dart';
 import 'package:vco_network/screens/auth/auth_page.dart';
 import 'package:vco_network/screens/home/explore_page.dart' show ActivityCard;
+import 'package:vco_network/widgets/responsive_card_grid.dart';
 
 class SavedPage extends StatelessWidget {
   const SavedPage({super.key, this.onNavigateTab});
@@ -57,7 +58,7 @@ class SavedPage extends StatelessWidget {
 
     if (!state.isLoggedIn) {
       return _EmptyState(
-        icon: Icons.bookmark_border,
+        icon: Icons.bookmark_border_rounded,
         title: 'Đăng nhập để lưu hoạt động',
         message: 'Các hoạt động bạn quan tâm sẽ được giữ lại ở đây.',
         actionLabel: 'Đăng nhập',
@@ -70,7 +71,7 @@ class SavedPage extends StatelessWidget {
     final items = state.savedActivities;
     if (items.isEmpty) {
       return _EmptyState(
-        icon: Icons.bookmark_border,
+        icon: Icons.bookmark_border_rounded,
         title: 'Chưa có hoạt động nào được lưu',
         message: 'Nhấn biểu tượng dấu trang trên thẻ hoạt động để lưu lại.',
         actionLabel: 'Khám phá hoạt động',
@@ -79,45 +80,59 @@ class SavedPage extends StatelessWidget {
     }
 
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: wide ? 32 : 16, vertical: 16),
+      padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 16, vertical: 24),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
+          constraints: const BoxConstraints(maxWidth: kMaxContentWidth),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(
-                'Đã lưu (${items.length})',
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: kInk,
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(
+                  horizontal: wide ? 28 : 20,
+                  vertical: 22,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: kLine),
+                  boxShadow: kSoftShadow,
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      'Đã lưu (${items.length})',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        color: kTextDeep,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Những hoạt động bạn đã đánh dấu để xem lại.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13.5, color: kMute),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Những hoạt động bạn đã đánh dấu để xem lại.',
-                style: TextStyle(fontSize: 12, color: kMute),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 16,
-                runSpacing: 16,
+              const SizedBox(height: 22),
+              ResponsiveCardGrid(
                 children: [
                   for (final a in items)
-                    SizedBox(
-                      width: wide ? 340 : double.infinity,
-                      child: ActivityCard(
-                        activity: a,
-                        saved: true,
-                        liked: state.isLiked(a.id),
-                        voted: state.isVoted(a.id),
-                        likeCount: state.likeCount(a.id),
-                        onSave: () => _removeSaved(context, a),
-                        onLike: () => _toggleLike(context, a),
-                        onVote: () => _toggleVote(context, a),
-                        onNavigateTab: onNavigateTab,
-                      ),
+                    ActivityCard(
+                      activity: a,
+                      saved: true,
+                      liked: state.isLiked(a.id),
+                      voted: state.isVoted(a.id),
+                      likeCount: state.likeCount(a.id),
+                      onSave: () => _removeSaved(context, a),
+                      onLike: () => _toggleLike(context, a),
+                      onVote: () => _toggleVote(context, a),
+                      onNavigateTab: onNavigateTab,
                     ),
                 ],
               ),
@@ -144,35 +159,50 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: kMute),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: kInk,
-            ),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Container(
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: kLine),
+            boxShadow: kCardShadow,
           ),
-          const SizedBox(height: 6),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: kMute),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: kBeCat,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(icon, size: 34, color: kXanhCoVit),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: kTextDeep,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13.5, color: kMute, height: 1.45),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(onPressed: onAction, child: Text(actionLabel)),
+            ],
           ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: onAction,
-            style: FilledButton.styleFrom(backgroundColor: kInk),
-            child: Text(actionLabel),
-          ),
-        ],
+        ),
       ),
     ),
   );

@@ -276,78 +276,95 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
         children: [
           Container(
             width: double.infinity,
-            color: kPale,
+            color: kKemAm,
             padding: EdgeInsets.symmetric(
-              horizontal: wide ? 32 : 16,
-              vertical: wide ? 40 : 20,
+              horizontal: wide ? 24 : 16,
+              vertical: wide ? 32 : 16,
             ),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 800),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back, size: 16),
-                      label: const Text('Quay lại'),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: ActivityMeta(
-                            activity: a,
-                            big: true,
-                            orgTapKey: const Key('detail-org'),
-                            onOrgTap: () => _openOrganization(a),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        StatusChip(status: displayStatus),
-                      ],
-                    ),
-                    if (displayStatus != PostStatus.published) ...[
-                      const SizedBox(height: 12),
-                      _StatusBanner(activity: a, status: displayStatus),
-                    ],
-                    const SizedBox(height: 16),
-                    Text(
-                      a.description,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.6,
-                        color: kInk,
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: Container(
+                  padding: EdgeInsets.all(wide ? 28 : 18),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: kLine),
+                    boxShadow: kCardShadow,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 17),
+                        label: const Text('Quay lại'),
                       ),
-                    ),
-                    if (a.skills.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final skill in a.skills)
-                            Chip(
-                              label: Text(
-                                skill,
-                                style: const TextStyle(fontSize: 10),
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              backgroundColor: Colors.white,
-                              side: const BorderSide(color: kLine),
+                          Expanded(
+                            child: ActivityMeta(
+                              activity: a,
+                              big: true,
+                              orgTapKey: const Key('detail-org'),
+                              onOrgTap: () => _openOrganization(a),
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          StatusChip(status: displayStatus),
                         ],
                       ),
-                    ],
-                    const SizedBox(height: 20),
-                    CoverImage(
-                      height: wide ? 280 : 200,
-                      saved: state.isSaved(a.id),
-                      onSave: () => _toggleSave(state),
-                      imageUrl: a.imageUrl,
-                    ),
-                    const SizedBox(height: 16),
+                      if (displayStatus != PostStatus.published) ...[
+                        const SizedBox(height: 12),
+                        _StatusBanner(activity: a, status: displayStatus),
+                      ],
+                      const SizedBox(height: 18),
+                      CoverImage(
+                        height: wide ? 300 : 210,
+                        saved: state.isSaved(a.id),
+                        onSave: () => _toggleSave(state),
+                        imageUrl: a.imageUrl,
+                        category: a.category,
+                        borderRadius: 18,
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        a.description,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          height: 1.65,
+                          color: kTextDeep,
+                        ),
+                      ),
+                      if (a.skills.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final skill in a.skills)
+                              Chip(
+                                label: Text(
+                                  skill,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: kXanhCoVit,
+                                  ),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                backgroundColor: kBeCat,
+                                side: const BorderSide(color: kLine),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 18),
                     const Divider(color: kLine),
                     const SizedBox(height: 8),
                     Wrap(
@@ -577,7 +594,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
               ),
             ),
           ),
-          const FooterBar(),
+        ),
+        const FooterBar(),
         ],
       ),
     );
