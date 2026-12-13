@@ -93,7 +93,7 @@ class _VolunteerAppState extends State<VolunteerApp> {
 // ---------- Shell: Web = Navigation ngang, Mobile = Tab dưới ----------
 const _tabs = [
   ('Trang chủ', Icons.home_outlined, 'assets/Image/home.png'),
-  ('Khám phá', Icons.explore_outlined, 'assets/Image/clip.png'),
+  ('Khám phá', Icons.explore_outlined, 'assets/Image/explore.png'),
   ('Đội của bạn', Icons.groups_outlined, 'assets/Image/team.png'),
   ('Đã lưu', Icons.bookmark_outline, 'assets/Image/pin.png'),
   ('Tài khoản', Icons.person_outline, 'assets/Image/people.png'),
@@ -170,45 +170,79 @@ class _ShellState extends State<Shell> {
 
     return Scaffold(
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(64),
+        preferredSize: const Size.fromHeight(68),
         child: Container(
           decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: kLine)),
+            color: Colors.white,
+            border: Border(bottom: BorderSide(color: Color(0xFFEFE8DD), width: 1)),
           ),
           padding: EdgeInsets.symmetric(horizontal: wide ? 32 : 16),
           child: SafeArea(
             child: Row(
               children: [
-                Image.asset('assets/Image/logo.png', height: 30),
-                const SizedBox(width: 8),
+                Image.asset('assets/Image/logo.png', height: 32),
+                const SizedBox(width: 10),
                 const Text(
                   'Volunteer Connect',
                   style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: kInk,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    color: Color(0xFF1C3A33),
+                    letterSpacing: -0.2,
                   ),
                 ),
                 const Spacer(),
                 if (wide) ...[
-                  for (var i = 0; i < _tabs.length - 1; i++)
-                    TextButton.icon(
-                      onPressed: () => _onTabSelected(i),
-                      icon: Image.asset(_tabs[i].$3, height: 22),
-                      label: Text(
-                        _tabs[i].$1,
-                        style: TextStyle(
-                          color: kInk,
-                          fontWeight: i == _currentIndex
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          decoration: i == _currentIndex
-                              ? TextDecoration.underline
-                              : null,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < _tabs.length - 1; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () => _onTabSelected(i),
+                          borderRadius: BorderRadius.circular(20),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: i == _currentIndex
+                                  ? kXanhNhe.withOpacity(0.5)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(20),
+                              border : Border.all(
+                                color: i == _currentIndex
+                                    ? kXanhCoVit
+                                    : Colors.transparent
+                              )
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Image.asset(
+                                  _tabs[i].$3,
+                                  height: 18,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _tabs[i].$1,
+                                  style: TextStyle(
+                                    fontWeight: i == _currentIndex
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  const SizedBox(width: 12),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(width: 16),
                 ],
                 IconButton(
                   onPressed: () => state.isAdmin
@@ -235,7 +269,7 @@ class _ShellState extends State<Shell> {
                     onPressed: () => _openAdmin(),
                     icon: const Icon(
                       Icons.admin_panel_settings_outlined,
-                      color: kInk,
+                      color: kXanhCoVit,
                     ),
                     tooltip: 'Quản trị hệ thống',
                   ),
@@ -244,12 +278,19 @@ class _ShellState extends State<Shell> {
                       ? OutlinedButton(
                           key: const Key('header-login'),
                           onPressed: _openAuth,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: kXanhCoVit,
+                            side: const BorderSide(color: kXanhCoVit, width: 1.5),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
                           child: const Text('Đăng nhập'),
                         )
                       : IconButton(
                           key: const Key('header-login-icon'),
                           onPressed: _openAuth,
-                          icon: const Icon(Icons.login, color: kInk),
+                          icon: const Icon(Icons.login, color: kXanhCoVit),
                           tooltip: 'Đăng nhập',
                         )
                 else
@@ -310,34 +351,42 @@ class _ShellState extends State<Shell> {
                         ),
                       ),
                     ],
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor: kMint,
-                          child: Text(
-                            user.initials,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: kInk,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 17,
+                            backgroundColor: kXanhCoVit,
+                            child: Text(
+                              user.initials,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                        ),
-                        if (wide) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            user.name,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: kInk,
+                          if (wide) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              user.name,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF2D3748),
+                              ),
                             ),
-                          ),
-                          const Icon(Icons.arrow_drop_down, color: kInk),
+                            const SizedBox(width: 2),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: Color(0xFF718096),
+                              size: 20,
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
               ],

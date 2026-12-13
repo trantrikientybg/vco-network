@@ -180,7 +180,7 @@ class _OrganizationDetailPageState extends State<OrganizationDetailPage> {
                               children: [
                                 CircleAvatar(
                                   radius: 28,
-                                  backgroundColor: kMint,
+                                  backgroundColor: kPale,
                                   child: const Icon(
                                     Icons.apartment_outlined,
                                     color: kInk,

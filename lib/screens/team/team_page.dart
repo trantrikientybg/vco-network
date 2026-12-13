@@ -136,7 +136,7 @@ class TeamPage extends StatelessWidget {
                 children: [
                   const CircleAvatar(
                     radius: 34,
-                    backgroundColor: kMint,
+                    backgroundColor: kPale,
                     child: Icon(Icons.groups_outlined, size: 34, color: kInk),
                   ),
                   const SizedBox(height: 16),
