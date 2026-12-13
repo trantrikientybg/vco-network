@@ -7,6 +7,7 @@ import 'package:vco_network/screens/activity/activity_detail_page.dart';
 import 'package:vco_network/screens/activity/post_editor_page.dart';
 import 'package:vco_network/screens/auth/auth_page.dart';
 import 'package:vco_network/screens/organization/organization_detail_page.dart';
+import 'package:vco_network/widgets/location_picker.dart';
 import 'package:vco_network/widgets/responsive_card_grid.dart';
 
 class ExplorePage extends StatefulWidget {
@@ -292,50 +293,15 @@ class _ExplorePageState extends State<ExplorePage> {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: kKemAm,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: kLine),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Image.asset('assets/Image/pin.png', height: 14),
-                              const SizedBox(width: 6),
-                              DropdownButton<String>(
-                                key: const Key('explore-location'),
-                                value: selectedLocation,
-                                underline: const SizedBox(),
-                                isDense: true,
-                                items: [
-                                  for (final loc in locations)
-                                    DropdownMenuItem(
-                                      value: loc,
-                                      child: Text(
-                                        loc == 'Tất cả'
-                                            ? 'Tất cả địa điểm'
-                                            : loc,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: kTextDeep,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (value) {
-                                  if (value != null) {
-                                    setState(() => _location = value);
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
+                        LocationPickerButton(
+                          key: const Key('explore-location'),
+                          value: selectedLocation,
+                          options: locations,
+                          compact: true,
+                          labelBuilder: (loc) =>
+                              loc == 'Tất cả' ? 'Tất cả địa điểm' : loc,
+                          onChanged: (value) =>
+                              setState(() => _location = value),
                         ),
                         for (final tf in TimeFilter.values)
                           ChoiceChip(

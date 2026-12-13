@@ -210,6 +210,23 @@ ThemeData buildAppTheme() {
         );
       }),
     ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      elevation: 10,
+      shadowColor: const Color(0x2416332D),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: kLine, width: 1.2),
+      ),
+      textStyle: const TextStyle(
+        fontFamily: kFontFamily,
+        fontFamilyFallback: kFontFallback,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: kTextDeep,
+      ),
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,

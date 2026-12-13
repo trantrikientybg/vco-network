@@ -6,6 +6,7 @@ import 'package:vco_network/screens/activity/post_editor_page.dart';
 import 'package:vco_network/screens/admin/admin_page.dart';
 import 'package:vco_network/screens/auth/auth_page.dart';
 import 'package:vco_network/screens/home/explore_page.dart' show ActivityCard;
+import 'package:vco_network/widgets/location_picker.dart';
 import 'package:vco_network/widgets/responsive_card_grid.dart';
 
 // ---------- Home Page ----------
@@ -380,41 +381,11 @@ class _SearchCardState extends State<SearchCard> {
       ),
     );
 
-    final city = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.location_on_outlined, color: kXanhCoVit, size: 19),
-        const SizedBox(width: 4),
-        DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            key: const Key('home-location-dropdown'),
-            value: selectedCity,
-            icon: const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: kMute,
-            ),
-            items: [
-              for (final c in cities)
-                DropdownMenuItem(
-                  value: c,
-                  child: Text(
-                    c,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      color: kTextDeep,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
-            onChanged: (v) {
-              if (v != null) {
-                setState(() => _city = v);
-              }
-            },
-          ),
-        ),
-      ],
+    final city = LocationPickerButton(
+      key: const Key('home-location-dropdown'),
+      value: selectedCity,
+      options: cities,
+      onChanged: (v) => setState(() => _city = v),
     );
 
     final button = FilledButton.icon(
